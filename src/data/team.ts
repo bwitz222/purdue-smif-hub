@@ -41,6 +41,13 @@ import cooperMcBridePhoto from "@/assets/team/cooper-mcbride.webp";
 import sohamRoyPhoto from "@/assets/team/soham-roy.webp";
 import ryanPhamPhoto from "@/assets/team/ryan-pham.webp";
 import aaravMehtaPhoto from "@/assets/team/aarav-mehta.webp";
+import cianMurrayPhoto from "@/assets/team/cian-murray.webp";
+import giorginaNinassiPhoto from "@/assets/team/giorgina-ninassi.webp";
+import lukeEllisPhoto from "@/assets/team/luke-ellis.webp";
+import anjaliMuthyalaPhoto from "@/assets/team/anjali-muthyala.webp";
+import charlotteLiuPhoto from "@/assets/team/charlotte-liu.webp";
+import aanyaVermaPhoto from "@/assets/team/aanya-verma.webp";
+import felipeRestrepoPhoto from "@/assets/team/felipe-restrepo.webp";
 
 const BIO_BY_NAME: Record<string, string> = {
   "Landon Haffner":
@@ -48,7 +55,7 @@ const BIO_BY_NAME: Record<string, string> = {
   "Yashita Pujari":
     "Yashita Pujari is a junior in the Daniels School of Business, majoring in Business Analytics and Information Management. Outside of SMIF, she serves on the executive board of UR Global and will be a team lead for the Doster Leadership Conference. In her free time, she enjoys baking, reading and trying new restaurants.",
   "Chris Andreou":
-    "Chris Andreou is a junior in the Daniels School of Business, majoring in Finance and Accounting. He has previously interned at Zurich Insurance as a Finance Intern. In his free time, he enjoys visiting new countries, weightlifting, playing basketball, and golfing.",
+    "Chris Andreou is a junior in the Daniels School of Business, majoring in Finance and Accounting. This upcoming summer, he will be with EY as a FSO Risk Consulting Track Intern. In his free time, he enjoys visiting new countries, weightlifting, playing basketball, and golfing.",
   "Parth Dama":
     "Parth Dama is a sophomore in the Purdue Integrated Business and Engineering (IBE) program. He is currently working as an Associate Consultant Intern at IBM in Data & AI, and is an incoming Markets Quantitative Analyst at Barclays for Summer 2027. In his free time, he enjoys lifting, playing poker, and watching basketball.",
   "Andrew Lacambra":
@@ -56,17 +63,17 @@ const BIO_BY_NAME: Record<string, string> = {
   "Ian Teh":
     "Ian Teh is a senior in the Daniels School of Business, majoring in Finance with a minor in Real Estate Finance. He has previously interned at CenterPoint Properties as a Capital Markets Summer Analyst. In his free time, he enjoys hiking, going to the gym, and cooking new cuisines.",
   "Mikhail Bilokin":
-    "Michael Bilokin is a sophomore in the Daniels School of Business, majoring in Finance and Accounting. In his free time, he enjoys playing chess, poker, and following financial markets.",
+    "Michael Bilokin is a sophomore in the Daniels School of Business, majoring in Finance and Accounting with a minor in Real Estate Finance. He previously interned at Valemont Group as a Private Equity Intern. In his free time, he enjoys lifting, playing poker, and watching movies.",
   "Balthazar Schmitt":
     "Balthazar Schmitt is a junior majoring in Mathematics and Economics. He has previously interned at CBRE and Turner and Townsend, working within project management. Outside of classes and work, he enjoys taking long drives in the countryside, hiking mountains, skiing, and making music.",
   "Augustus Matushek":
-    "Augustus Matushek is a sophomore in the Daniels School of Business, majoring in Finance and Accounting. Augie previously interned at Centier Bank, where he worked as a Business Planning & Analysis Intern. In his free time, he enjoys reading, going to the gym, and working on his golf game.",
+    "Augustus Matushek is a sophomore in the Daniels School of Business, majoring in Finance and Accounting. He previously interned at Centier Bank as a Business Planning & Analysis Intern, and is an incoming Summer Financial Analyst at Cummins Inc. In his free time, he enjoys going to the gym, attending concerts, and improving his below-average golf game.",
   "Jacob George":
-    "Jacob George is a sophomore in the Daniels School of Business, majoring in Finance and Business Analytics Information Management. Outside of SMIF, he is a Capital Markets Intern with Simon Property Group. In his free time, he enjoys going to the gym, DJing diverse styles of music, and all things Purdue sports.",
+    "Jacob George is a second year sophomore in the Daniels School of Business, majoring in Finance, Accounting, and Real Estate Finance. Outside of SMIF, he previously interned with Vista Investment Partners and Simon Property Group, and will be returning to Simon Property Group as a Capital Markets Intern next summer. In his free time, he enjoys music production, weightlifting, and cooking.",
   "Dallas White":
-    "Dallas White is a sophomore in the Daniels School of Business, majoring in Finance and Accounting with a minor in Business Economics. He is running KNA Autocare this summer, honing his entrepreneurial and sales skills. In his free time, he enjoys traveling, exercise, and listening to music.",
+    "Dallas White is a sophomore in the Daniels School of Business, majoring in Finance and Accounting with a minor in Business Economics. This past summer he ran KNA Autocare, honing his entrepreneurial and sales skills. In his free time, he enjoys traveling, exercise, and listening to music.",
   "Keren Wadhwani":
-    "Keren Wadhwani is a junior in the Daniels School of Business, majoring in Quantitative Economics and Finance with a minor in Art History. She previously interned at energyRe as an M&A and Investments Intern and is a Girls Who Invest Scholar. Outside of SMIF, she is a competitive triathlete with a passion for fine art. In her free time, she enjoys running, swimming, visiting museums, and painting.",
+    "Keren Wadhwani is a junior in the Daniels School of Business, majoring in Quantitative Economics and Finance with a minor in Art History. She has previously interned at energyRe in M&A and Investments and at Julius Baer in Wealth Management. Outside of school, she enjoys swimming, training for triathlons, visiting art museums, and painting.",
   "Logan Friedman":
     "Logan Friedman is a junior in the College of Engineering, majoring in Mechanical Engineering with a minor in Finance. He is currently working as a Mechanical Engineering Intern at Northrop Grumman. In his free time, he enjoys hiking, surfing, and pickleball.",
   "Sid Voona":
@@ -80,7 +87,7 @@ const BIO_BY_NAME: Record<string, string> = {
   "Brock Heller":
     "Brock Heller is a senior in the Daniels School of Business, majoring in Finance. In his free time, he likes to golf, watch college basketball, and travel.",
   "Alex Belanger":
-    "Alex Belanger is a senior in the Daniels School of Business, majoring in Finance. He previously interned at Huntington Bank as a Leveraged Finance Intern. In his free time, he enjoys going to the gym, playing chess, and watching football.",
+    "Alex Belanger is a senior in the Daniels School of Business, majoring in Finance. He previously interned at Huntington Bank as a Leveraged Finance Intern. In his free time, he enjoys playing chess and watching football.",
   "Gautham Santhanam":
     "Gautham Santhanam is a junior in the Daniels School of Business, majoring in Finance and Accounting. He has previously interned at Hartford HealthCare as a Finance Intern. In his free time, he enjoys playing tennis, solving Rubik's cubes, and trying new food.",
   "Daniel Friedman":
@@ -88,13 +95,13 @@ const BIO_BY_NAME: Record<string, string> = {
   "Cooper Weiss":
     "Cooper Weiss is a junior in the Daniels School of Business, majoring in Finance and Business Analytics & Information Management. Outside of SMIF, he has previously interned at Ivy Wealth Partners as a Financial Advisor. In his free time, he enjoys golf, playing and teaching tennis, and weightlifting.",
   "Ayden Wong":
-    "Ayden Wong is a rising senior in the Daniels School of Business, majoring in Business Analytics & Information Management and Finance. Outside of SMIF, he previously interned at Accenture as a Strategy & Consulting Intern. In his free time, he enjoys running, traveling, and reading up on financial markets.",
+    "Ayden Wong is a senior in the Daniels School of Business, studying Finance and BAIM with minors in Economics and Financial Engineering. He has previously interned at the Purdue Research Foundation as an Investment Analyst Intern. In his free time, he enjoys running, chess, and stoic philosophy.",
   "Karanvir Singh":
     "Karanvir Singh is a sophomore in the Daniels School of Business, majoring in Quantitative Economics with concentrations in International Business and Leadership. He has previously interned at Elanco as a Financial Analyst and currently works with the Center for Asia Leadership. In his free time, he enjoys spending time outdoors and playing basketball.",
   "Veer Sanyal":
     "Veer Sanyal is a junior in the Daniels School of Business, majoring in Integrated Business and Engineering. Outside of SMIF, he is currently working as a consulting extern with Scouting America through the Daniels Summer Externship Program. In his free time, he enjoys making origami, weightlifting, and photography.",
   "Anushka Patel":
-    "Anushka Patel is a sophomore in the Daniels School of Business at Purdue University, pursuing a B.S. in Quantitative Business Economics and a B.A. in Global Studies with a certification in Data Science. She currently serves as a Portfolio Management Associate with the Student Managed Investment Fund and as a Senior Consultant with 180 Degrees Consulting. Outside of academics, she enjoys art, vintage and thrifted fashion, and public speaking.",
+    "Anushka Patel is a sophomore in the Daniels School of Business, majoring in Quantitative Business Economics and Finance with a concentration in Management Consulting and a certificate in Applications in Data Science. Outside of SMIF, she is a consultant with 180 Degrees Consulting and previously led a four-person consulting team for Purdue RecWell through the Daniels Summer Externship Program. In her free time, she enjoys art, vintage and thrifted fashion, and singing.",
   "Abhipsa Prajapati":
     "Abhipsa Prajapati is a sophomore in the Daniels School of Business, majoring in Mathematics and Quantitative Economics with a minor in Political Science. She is currently conducting AI and finance research through the Wharton AI Research Fellowship at the University of Pennsylvania and previously worked as a Private Credit Analyst. Outside of SMIF, she serves as Corporate Partnership Chair for Women in Consulting and is an Equity Research Analyst with Investment and Trading at Purdue. In her free time, she enjoys bouldering, playing tennis, golfing, and sailing.",
   "Hunter Specht":
@@ -108,23 +115,39 @@ const BIO_BY_NAME: Record<string, string> = {
   "Hayden Krueger":
     "Hayden Krueger is a junior in the Daniels School of Business, majoring in Finance. Before pursuing his education, Hayden competed as a professional gamer on 100 Thieves, one of North America's largest esports organizations. He then started his own consumer goods business, which currently sells products in 20+ countries around the world. In his free time, he enjoys snowboarding, calisthenics, and golf.",
   "Brody Salz":
-    "Brody Salz is a sophomore in the Daniels School of Business, majoring in Finance and Accounting. He has previously interned at an insurance startup, A2 Insurance Partners, as a Business Development and Operations Intern. Outside of SMIF, he enjoys spending time outdoors, watching sports, and playing guitar.",
+    "Brody Salz is a sophomore in the Daniels School of Business, majoring in Finance and Accounting. He previously interned at A2 Investment Partners, a specialty insurance MGA, as a Business Development & Operations Analyst, and publishes independent equity research reports. In his free time, he enjoys wakeboarding, guitar, going to the gym, and watching the Dodgers.",
   "Aanya Verma":
-    "Aanya Verma is a freshman in the Daniels School of Business, majoring in Quantitative Business Economics with minors in Political Science and Financial Engineering. Outside of SMIF, she is involved in consulting and leadership organizations at Purdue. In her free time, she enjoys making music, going to the gym, and trying fun coffees.",
+    "Aanya Verma is a freshman in the Daniels School of Business, majoring in Quantitative Business Economics with minors in Political Science and Financial Engineering. In her free time, she enjoys making music, being outdoors, and going to the gym.",
   "Sarath Shayam":
     "Sarath Shayam is a sophomore in the College of Engineering, majoring in Industrial Engineering with a minor in Finance. He has previously interned at Buist Inc. as part of the Engineering and Operations team. In his free time, he enjoys playing pickleball, going to the gym, and listening to music.",
   "Evan Lee":
     "Evan Lee is a freshman in the Daniels School of Business, majoring in Finance and Accounting. Outside of SMIF, he has a multi-platform social media presence with over a million followers and is a Business Ambassador representing Daniels. In his free time, he enjoys playing volleyball, singing, and watching movies.",
   "Vincent Broersma":
-    "Vincent Broersma is a junior in the Daniels School of Business, majoring in Economics with a concentration in Quantitative Economics and Data Analysis and a minor in Computer Science. In his free time, he enjoys snowboarding, hiking, and golfing.",
+    "Vincent Broersma is a junior in the Daniels School of Business, majoring in Economics and B.A.I.M. In his free time he enjoys traveling, snowboarding, and hiking.",
   "Cooper McBride":
-    "Cooper McBride is a sophomore in the Daniels School of Business, majoring in Finance. He previously interned at 1st Source Bank as a Client Services Representative. In his free time, he enjoys playing euchre, going to the gym, and running.",
+    "Cooper McBride is a sophomore in the Daniels School of Business, majoring in Finance. Outside of SMIF, he previously interned at 1st Source Bank as a Client Services Representative. In his free time, he enjoys weightlifting, running, and euchre.",
   "Soham Roy":
     "Soham Roy is a sophomore in the College of Engineering, majoring in Electrical Engineering with a minor in Mathematics. He previously interned at FläktGroup as an Engineering Intern in Dubai. In his free time, he enjoys going to the gym.",
   "Ryan Pham":
     "Ryan Pham is a freshman in the Daniels School of Business, majoring in Quantitative Business Economics with a minor in Mathematics. He has previously interned at Manhattan Gold & Silver as a Precious Metals Analyst. In his free time, he enjoys working out, hiking, and watching American football and basketball.",
   "Aarav Mehta":
     "Aarav Mehta is a freshman in the Daniels School of Business, majoring in Finance and Data Analytics. Outside of SMIF, he is a member of Purdue Think, where he is helping open a new Purdue Pharmacy location. In his free time, he enjoys Bollywood dance, cooking, and singing karaoke.",
+  "Cian Murray":
+    "Cian Murray is a sophomore in the Daniels School of Business, majoring in Finance. He has previously interned at Pharmaco NZ as a Finance Intern. In his free time, he enjoys playing basketball, travelling, and watching movies.",
+  "Charlotte Liu":
+    "Charlotte Liu is a junior in the Daniels School of Business and the College of Science, double majoring in Economics and Computer Science. She is an incoming Software Engineering Intern at Visa. In her free time, she enjoys playing pickleball, listening to live music (especially jazz), and spending time with friends.",
+  "Emily Ryu":
+    "Emily Ryu is a sophomore in the College of Engineering, majoring in Industrial Engineering with a minor in Finance. She has previously participated in the Highline & Arex Capital bootcamp as an investment analyst trainee. In her free time, she enjoys reading, running, and thrifting.",
+  "Anjali Muthyala":
+    "Laxmi Anjali Muthyala is a junior in the Daniels School of Business, majoring in Finance and BAIM. Outside of SMIF, she's previously interned at CoolPact Capital as a Venture Capital Intern. In her free time, she enjoys Taekwondo, karaoke, and oil painting.",
+  "John Battaglino":
+    "John Battaglino is a sophomore in the Daniels School of Business, majoring in Quantitative Business Economics and Finance. This summer he is going to intern at Cummins in the Engine Business as a financial intern. In his free time he enjoys playing golf, pickup basketball, hiking, skiing, and listening to music.",
+  "Felipe Restrepo":
+    "Felipe Restrepo is a freshman in the Daniels School of Business, majoring in Finance. He previously interned at a bank in Colombia and has continued to work on completing the Financial Modeling and Valuation Analyst Certification. In his free time he likes to go out with friends and travel.",
+  "Luke Ellis":
+    "Luke Ellis is a sophomore in the Daniels School of Business, majoring in Finance and Accounting. He is an incoming Financial Analyst Intern within the Engine Business Unit at Cummins Inc. In his free time, he enjoys watching and playing sports, running, and spending time with friends and family.",
+  "Giorgina Ninassi":
+    "Giorgina Ninassi is a sophomore studying Industrial Engineering with minors in Mathematical Economics and Statistics. In her free time she enjoys watching the NYC Knicks and going to the gym.",
 };
 
 // Secondary bios — a short role line for a board member's second appearance
@@ -243,6 +266,13 @@ const PHOTO_BY_NAME: Record<string, string> = {
   "Soham Roy": sohamRoyPhoto,
   "Ryan Pham": ryanPhamPhoto,
   "Aarav Mehta": aaravMehtaPhoto,
+  "Cian Murray": cianMurrayPhoto,
+  "Giorgina Ninassi": giorginaNinassiPhoto,
+  "Luke Ellis": lukeEllisPhoto,
+  "Anjali Muthyala": anjaliMuthyalaPhoto,
+  "Charlotte Liu": charlotteLiuPhoto,
+  "Aanya Verma": aanyaVermaPhoto,
+  "Felipe Restrepo": felipeRestrepoPhoto,
 };
 
 const PHOTO_POSITION_BY_NAME: Record<string, string> = {
@@ -253,6 +283,16 @@ const PHOTO_POSITION_BY_NAME: Record<string, string> = {
   "Gautham Santhanam": "center 20%",
   "Abhipsa Prajapati": "center 35%",
   "Alex Belanger": "center 20%",
+  "Aanya Verma": "center 19%",
+  "Charlotte Liu": "center 29%",
+  "Brock Heller": "center 27%",
+  "Aarav Mehta": "center 8%",
+  "Anjali Muthyala": "center 47%",
+  "Anushka Patel": "center 20%",
+  "Giorgina Ninassi": "center 26%",
+  "Balthazar Schmitt": "center 80%",
+  "Evan Lee": "center 40%",
+  "Felipe Restrepo": "center 55%",
 };
 
 const PHOTO_SCALE_BY_NAME: Record<string, number> = {
