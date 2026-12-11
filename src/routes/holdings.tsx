@@ -49,7 +49,7 @@ export const Route = createFileRoute("/holdings")({
   // getLiveQuotes query takes over after hydration (initialDataUpdatedAt
   // keeps it stale-aware, so the self-heal still fires when the cache is old).
   loader: async () => ({ cachedQuotes: await getCachedQuotes() }),
-  head: () => ({
+  head: ({ loaderData }) => ({
     meta: [
       { title: PAGE_META.holdings.title },
       {
@@ -70,7 +70,7 @@ export const Route = createFileRoute("/holdings")({
       // Search indexes). dateModified is omitted here: the trading session the
       // prices belong to is only known client-side, and a guessed date is worse
       // than none.
-      { type: "application/ld+json", children: jsonLd(holdingsDatasetLd()) },
+      { type: "application/ld+json", children: jsonLd(holdingsDatasetLd(loaderData?.cachedQuotes?.sessionDate)) },
       {
         type: "application/ld+json",
         children: jsonLd({
@@ -141,7 +141,7 @@ function KpiCard({
       )}
       {sub && <div className="text-xs text-muted-foreground font-mono mt-0.5">{sub}</div>}
       {asOf && (
-        <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-muted-foreground mt-1">
+        <div className="text-[11px] font-mono uppercase tracking-[0.18em] text-muted-foreground mt-1">
           As of {asOf}
         </div>
       )}
@@ -556,7 +556,7 @@ function HoldingsPage() {
               <h2 className="text-xs uppercase tracking-[0.22em] text-muted-foreground">
                 Sector Allocation
               </h2>
-              <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-muted-foreground">
+              <div className="text-[11px] font-mono uppercase tracking-[0.18em] text-muted-foreground">
                 % of invested capital{quotesAsOf ? `, ${quotesAsOf}` : ""}
                 {status.weights.sessionDate && (
                   <span className="hidden sm:inline">
@@ -644,7 +644,8 @@ function HoldingsPage() {
                     <span className="text-xs uppercase tracking-[0.22em] text-muted-foreground">
                       {panel.title}
                     </span>
-                    <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-muted-foreground">
+                    {/* Repeats the panel title, so it is dropped on phones where it wrapped. */}
+                    <span className="hidden sm:inline text-[11px] font-mono uppercase tracking-[0.18em] text-muted-foreground">
                       By day change %
                     </span>
                   </div>
@@ -847,7 +848,7 @@ function HoldingsPage() {
                   </div>
                   <div className="mt-3 grid grid-cols-3 gap-3 border-t border-border pt-3 text-xs">
                     <div>
-                      <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                      <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
                         Value
                       </div>
                       <div className="font-mono mt-0.5">
@@ -855,7 +856,7 @@ function HoldingsPage() {
                       </div>
                     </div>
                     <div>
-                      <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                      <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
                         Return
                       </div>
                       <div
@@ -870,7 +871,7 @@ function HoldingsPage() {
                       </div>
                     </div>
                     <div className="text-right">
-                      <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                      <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
                         Weight
                       </div>
                       <div className="font-mono mt-0.5 text-muted-foreground">
@@ -1048,7 +1049,7 @@ function HoldingsPage() {
         )}
 
         <div className="border-t border-border pt-6 mt-10 space-y-2 text-xs text-muted-foreground max-w-3xl">
-          <div className="text-[10px] font-mono font-semibold uppercase tracking-[0.28em] text-muted-foreground">
+          <div className="text-[11px] font-mono font-semibold uppercase tracking-[0.28em] text-muted-foreground">
             Methodology &amp; disclaimer
           </div>
           <p>

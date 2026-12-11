@@ -287,10 +287,10 @@ function Index() {
                     <CountUp to={EQUITY_SECTOR_TEAMS} duration={1.0} />
                   )}
                 </div>
-                <div className="mt-4 text-[10px] uppercase tracking-[0.24em] text-on-dark-secondary font-medium">
+                <div className="mt-4 text-[11px] uppercase tracking-[0.24em] text-on-dark-secondary font-medium">
                   {stat.label}
                 </div>
-                <div className="mt-1 text-[10px] text-on-dark-dim font-mono uppercase tracking-[0.18em]">
+                <div className="mt-1 text-[11px] text-on-dark-dim font-mono uppercase tracking-[0.18em]">
                   {stat.sub}
                 </div>
               </div>

@@ -41,6 +41,13 @@ import {
   type MonthlyPoint,
 } from "@/lib/fund-performance.functions";
 
+/** "2025-02-01" to "2025-02-28": the statement date a monthly row is as of. */
+function monthEnd(month: string): string | null {
+  const m = /^(\d{4})-(\d{2})/.exec(month);
+  if (!m) return null;
+  return new Date(Date.UTC(Number(m[1]), Number(m[2]), 0)).toISOString().slice(0, 10);
+}
+
 export const Route = createFileRoute("/performance")({
   component: Performance,
   // SSR loader — fetch both series server-side so crawlers, link previews,
@@ -77,7 +84,7 @@ export const Route = createFileRoute("/performance")({
         ? [
             {
               type: "application/ld+json",
-              children: jsonLd(performanceDatasetLd()),
+              children: jsonLd(performanceDatasetLd(monthEnd(loaderData.monthly.lastMonth))),
             },
           ]
         : []),
@@ -472,7 +479,7 @@ function Performance() {
           <div className="border border-gold/40 bg-secondary/30 p-5 md:p-6 flex items-start gap-4">
             <span className="rule-gold mt-2 shrink-0" aria-hidden="true" />
             <div className="flex-1">
-              <div className="text-[10px] font-mono font-semibold uppercase tracking-[0.28em] text-gold-deep mb-1">
+              <div className="text-[11px] font-mono font-semibold uppercase tracking-[0.28em] text-gold-deep mb-1">
                 Work in progress
               </div>
               <p className="text-sm text-muted-foreground leading-relaxed">
@@ -527,7 +534,7 @@ function Performance() {
             would be nothing to switch between. */}
         {monthlyData && windows["5y"] && (
           <Reveal className="flex flex-wrap items-center gap-x-4 gap-y-2" delay={0.01}>
-            <span className="text-[10px] font-mono uppercase tracking-[0.22em] text-muted-foreground">
+            <span className="text-[11px] font-mono uppercase tracking-[0.22em] text-muted-foreground">
               Measurement window
             </span>
             <div
@@ -570,7 +577,7 @@ function Performance() {
               <h2 className="font-display text-2xl font-bold text-ink md:text-3xl">
                 Risk &amp; return analytics
               </h2>
-              <span className="text-[10px] font-mono uppercase tracking-[0.22em] text-muted-foreground whitespace-nowrap">
+              <span className="text-[11px] font-mono uppercase tracking-[0.22em] text-muted-foreground whitespace-nowrap">
                 {a.observations} mo · monthly basis
               </span>
             </div>
@@ -598,7 +605,7 @@ function Performance() {
                   key={l}
                   className="bg-card px-6 py-5 flex flex-col gap-0.5 border border-border hover-raise"
                 >
-                  <div className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+                  <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
                     {l}
                   </div>
                   <div className={`font-display text-xl font-bold ${toneClass(tone)}`}>{v}</div>
@@ -1005,7 +1012,7 @@ function Performance() {
         </Reveal>
 
         <div className="border-t border-border pt-6 pb-8 mt-4 space-y-2 text-xs text-muted-foreground max-w-3xl">
-          <div className="text-[10px] font-mono font-semibold uppercase tracking-[0.28em] text-muted-foreground">
+          <div className="text-[11px] font-mono font-semibold uppercase tracking-[0.28em] text-muted-foreground">
             Methodology &amp; disclaimer
           </div>
           <p>

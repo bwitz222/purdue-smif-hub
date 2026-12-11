@@ -379,7 +379,7 @@ function Sectors() {
       <section className="container-prose py-20">
         <div className="flex items-baseline justify-between mb-8 gap-4">
           <h2 className="font-display text-2xl md:text-3xl font-bold text-ink">Equity coverage</h2>
-          <span className="text-[10px] font-mono uppercase tracking-[0.22em] text-muted-foreground">
+          <span className="text-[11px] font-mono uppercase tracking-[0.22em] text-muted-foreground">
             % of invested capital
           </span>
         </div>
