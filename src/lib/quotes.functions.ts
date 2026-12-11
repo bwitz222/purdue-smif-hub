@@ -38,6 +38,31 @@ function toPayload(rows: Row[], sessionDate: string | null): QuotePayload {
   };
 }
 
+/** The symbols the fund holds; the only ones this endpoint ever reads or refreshes. */
+export function heldSymbols(holdings: readonly { symbol: string }[]): string[] {
+  return [...new Set(holdings.map((h) => h.symbol))];
+}
+
+/**
+ * Age of the cache for the held set: the age of its OLDEST row, and Infinity if
+ * any held symbol has no row at all (a newly bought position needs a refresh).
+ */
+export function cacheAgeMs(
+  symbols: readonly string[],
+  rows: readonly { symbol: string; fetched_at: string }[],
+  now: number,
+): number {
+  if (symbols.length === 0) return 0;
+  const bySymbol = new Map(rows.map((r) => [r.symbol, new Date(r.fetched_at).getTime()]));
+  let oldest = Infinity;
+  for (const s of symbols) {
+    const t = bySymbol.get(s);
+    if (t === undefined || !isFinite(t)) return Infinity;
+    oldest = Math.min(oldest, t);
+  }
+  return now - oldest;
+}
+
 // Read-only snapshot of quote_cache for SSR loaders. Never touches the
 // provider (no self-heal, no timeout risk on the SSR path); the client-side
 // getLiveQuotes query takes over after hydration and owns refreshing.
@@ -54,9 +79,12 @@ export const getCachedQuotes = createServerFn({ method: "GET" }).handler(
     let sessionDate: string | null = null;
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { holdings } = await import("@/data/holdings");
+      // Held positions only: quote_cache can still hold rows for sold positions.
       const res = await supabaseAdmin
         .from("quote_cache")
-        .select("symbol, price, change_pct, fetched_at");
+        .select("symbol, price, change_pct, fetched_at")
+        .in("symbol", heldSymbols(holdings));
       if (res.error) throw res.error;
       rows = res.data ?? [];
       const meta = await readMeta(supabaseAdmin, [QUOTE_SESSION_KEY]);
@@ -68,15 +96,22 @@ export const getCachedQuotes = createServerFn({ method: "GET" }).handler(
   },
 );
 
+// Public POST: anyone can call it, and it runs with the service-role client. So
+// it must not let the caller choose what to fetch or write. It used to take a
+// ticker list from the browser: an uncached ticker made the cache look
+// infinitely old and forced a Polygon call on every request (draining the free
+// tier and blocking the scheduled refresh), and a real ticker the fund does not
+// hold moved the "prices as of" date without repricing any holding. The symbol
+// list now comes from the server's own holdings. The input is still accepted, so
+// pages cached before this change keep working, but it is ignored.
 export const getLiveQuotes = createServerFn({ method: "POST" })
-  .inputValidator((data: { symbols: string[] }) => {
-    if (!data || !Array.isArray(data.symbols)) throw new Error("symbols required");
-    const symbols = data.symbols
-      .filter((s) => typeof s === "string" && /^[A-Z.-]{1,10}$/.test(s))
-      .slice(0, 100);
-    return { symbols };
+  .inputValidator((data: unknown) => {
+    void data;
+    return {};
   })
-  .handler(async ({ data }): Promise<QuotePayload> => {
+  .handler(async (): Promise<QuotePayload> => {
+    const { holdings } = await import("@/data/holdings");
+    const symbols = heldSymbols(holdings);
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const {
       COOLDOWN_KEY,
@@ -96,7 +131,7 @@ export const getLiveQuotes = createServerFn({ method: "POST" })
         supabaseAdmin
           .from("quote_cache")
           .select("symbol, price, change_pct, fetched_at")
-          .in("symbol", data.symbols),
+          .in("symbol", symbols),
         readMeta(supabaseAdmin, [COOLDOWN_KEY, QUOTE_SESSION_KEY, QUOTE_ATTEMPT_KEY]),
       ]);
       return { rows: (rows ?? []) as Row[], meta };
@@ -104,8 +139,7 @@ export const getLiveQuotes = createServerFn({ method: "POST" })
 
     let { rows, meta } = await readCache();
     const now = Date.now();
-    const newest = rows.reduce((m, r) => Math.max(m, new Date(r.fetched_at).getTime()), 0);
-    const ageMs = newest > 0 ? now - newest : Infinity;
+    const ageMs = cacheAgeMs(symbols, rows, now);
     // Trim defensively: pasted secrets sometimes carry stray whitespace, which
     // makes the constructed URL throw "Malformed input to a URL function".
     const apiKey = process.env.POLYGON_API_KEY?.trim();
@@ -124,7 +158,7 @@ export const getLiveQuotes = createServerFn({ method: "POST" })
       // prices, capped by REFRESH_TIMEOUT_MS; on timeout the refresh still
       // completes in the background.
       await writeMeta(supabaseAdmin, QUOTE_ATTEMPT_KEY, now).catch(() => {});
-      const refresh = refreshQuoteCache(supabaseAdmin, data.symbols, apiKey).catch((e) => {
+      const refresh = refreshQuoteCache(supabaseAdmin, symbols, apiKey).catch((e) => {
         console.error("[quotes] refresh failed:", e);
         return null;
       });

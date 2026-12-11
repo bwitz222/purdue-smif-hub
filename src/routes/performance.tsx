@@ -606,8 +606,8 @@ function Performance() {
               ))}
             </div>
             <p className="text-xs text-muted-foreground">
-              Computed from monthly SMIF returns and S&amp;P 500 total returns (proxied by SPY) since{" "}
-              {formatMonth(windowStartMonth)}
+              Computed from monthly SMIF returns and S&amp;P 500 total returns (proxied by SPY)
+              since {formatMonth(windowStartMonth)}
               {activeWindow === "5y" && windowStats
                 ? ` (trailing ${windowStats.calendar_months} calendar months)`
                 : " (inception)"}

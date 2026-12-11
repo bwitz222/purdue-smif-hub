@@ -204,8 +204,7 @@ function Index() {
                 className="animate-fade-up delay-200 font-display font-bold text-background"
                 style={{ fontSize: "clamp(2.25rem, 4.2vw, 3.5rem)", lineHeight: "1.06" }}
               >
-                Purdue <span className="text-gold">Student</span> Managed{" "}
-                <br />
+                Purdue <span className="text-gold">Student</span> Managed <br />
                 Investment Fund
               </h1>
               {/* Direct-answer paragraph. This is the featured-snippet / AI Overview
@@ -367,10 +366,8 @@ function Index() {
               className="font-display font-bold text-background"
               style={{ fontSize: "clamp(2.4rem, 5vw, 4.5rem)" }}
             >
-              Real capital.{" "}
-              <br />
-              Real research.{" "}
-              <br />
+              Real capital. <br />
+              Real research. <br />
               <span className="text-gold/70">Real outcomes.</span>
             </h2>
           </Reveal>
@@ -432,8 +429,7 @@ function Index() {
                 className="font-display font-bold text-ink"
                 style={{ fontSize: "clamp(2.2rem, 4.5vw, 3.75rem)" }}
               >
-                Three pillars{" "}
-                <br />
+                Three pillars <br />
                 of the fund
               </h2>
             </div>
@@ -534,8 +530,7 @@ function Index() {
         <Reveal className="container-prose flex flex-col md:flex-row items-start md:items-center justify-between gap-10">
           <div>
             <h2 className="font-display text-3xl md:text-4xl font-bold text-ink">
-              Benchmarked against the S&amp;P 500.{" "}
-              <br className="hidden md:block" />
+              Benchmarked against the S&amp;P 500. <br className="hidden md:block" />
               Reported every quarter.
             </h2>
           </div>
@@ -579,8 +574,7 @@ function Index() {
             className="font-display font-bold text-background"
             style={{ fontSize: "clamp(2.4rem, 5.5vw, 4.5rem)" }}
           >
-            Ready to invest{" "}
-            <br />
+            Ready to invest <br />
             in your future?
           </h2>
           <p className="mt-6 max-w-lg mx-auto text-background/75 leading-relaxed">

@@ -275,8 +275,7 @@ export function computeWindowStats(
   const last = series[series.length - 1];
   const measured = series.filter((p) => !p.is_transition).length;
   const totalYears = measured / 12;
-  const windowFirst =
-    months === null ? series[0].month : addMonths(last.month, -(months - 1));
+  const windowFirst = months === null ? series[0].month : addMonths(last.month, -(months - 1));
   const missing = missingMonths(series);
   // A window opening on a missing month: the gap before the first row is
   // inside the window too, so it belongs in the disclosure.

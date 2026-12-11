@@ -39,7 +39,7 @@ export const Route = createFileRoute("/api/public/hooks/refresh-quotes")({
             { status: 502, headers: { "Content-Type": "application/json" } },
           );
         }
-        const { fetchedAt, updated, sessionDate } = outcome;
+        const { fetchedAt, updated, sessionDate, missing } = outcome;
 
         // Refresh SPY total-return benchmark (monthly) from Alpha Vantage.
         let benchUpdated = 0;
@@ -89,7 +89,7 @@ export const Route = createFileRoute("/api/public/hooks/refresh-quotes")({
         }
 
         return new Response(
-          JSON.stringify({ ok: true, updated, sessionDate, benchUpdated, fetchedAt }),
+          JSON.stringify({ ok: true, updated, sessionDate, missing, benchUpdated, fetchedAt }),
           { status: 200, headers: { "Content-Type": "application/json" } },
         );
       },

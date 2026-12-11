@@ -4,13 +4,11 @@ import { socialMeta, canonical, breadcrumbLd, OG_LEARN, PAGE_META, jsonLd } from
 import { GLOSSARY, termSlug } from "@/data/glossary";
 import { Reveal, RevealGroup, RevealItem } from "@/components/Reveal";
 import { OnThisPage, type PageSection } from "@/components/OnThisPage";
-import { applyUrl } from "@/lib/apply-url";
+import { applyCta } from "@/lib/apply-url";
 import dcfAmzn from "@/assets/dcf-model-amzn.xlsx?url";
 import amznThesis from "@/assets/amzn-investment-thesis.docx?url";
 import amznCca from "@/assets/amzn-cca.xlsx?url";
 import amznCcaCommentary from "@/assets/amzn-cca-commentary.docx?url";
-
-const APPLICATION_URL = applyUrl("learn-cta");
 
 /** Anchors for the in-page nav. Each id must match a <section id> below. */
 const SECTIONS: readonly PageSection[] = [
@@ -226,22 +224,27 @@ const TOOLS = [
 ];
 
 function Learn() {
+  const cta = applyCta("learn-cta", { open: "Apply to Join", closed: "How to Join" });
   return (
     <>
       {/* Hero */}
       <section className="bg-ink text-background">
         <div className="container-prose py-28 max-w-3xl">
           <Reveal>
-            <span className="text-xs font-semibold uppercase tracking-[0.28em] text-gold">
-              Education
-            </span>
-            <h1
-              className="mt-4 font-display text-5xl font-bold md:text-6xl"
-              style={{ lineHeight: "1.02" }}
-            >
-              Learn the craft,
-              <br />
-              <span className="text-gold">then prove it.</span>
+            {/* The eyebrow sits inside the h1 so the heading names the page's
+                subject for search; the display line stays the headline. */}
+            <h1>
+              <span className="block font-body text-xs font-semibold uppercase tracking-[0.28em] text-gold">
+                Learn investing with Purdue SMIF
+              </span>
+              <span
+                className="mt-4 block font-display text-5xl font-bold md:text-6xl"
+                style={{ lineHeight: "1.02" }}
+              >
+                Learn the craft,{" "}
+                <br />
+                <span className="text-gold">then prove it.</span>
+              </span>
             </h1>
             <p className="mt-4 text-xl text-gold">
               Learn investing: equity research, valuation, and portfolio management.
@@ -270,7 +273,7 @@ function Learn() {
               className="font-display font-bold text-ink"
               style={{ fontSize: "clamp(2rem, 4vw, 3rem)" }}
             >
-              Two tracks,
+              Two tracks,{" "}
               <br />
               one standard.
             </h2>
@@ -511,7 +514,7 @@ function Learn() {
             className="font-display font-bold text-background"
             style={{ fontSize: "clamp(2rem, 4.5vw, 3.5rem)" }}
           >
-            The resources are free.
+            The resources are free.{" "}
             <br />
             <span className="text-gold">The seat is earned.</span>
           </h2>
@@ -541,16 +544,25 @@ function Learn() {
             .
           </p>
           <div className="mt-10 flex flex-col sm:flex-row gap-4 justify-center">
-            <a
-              href={APPLICATION_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="press inline-flex items-center justify-center gap-2.5 bg-gold px-9 py-4 text-sm font-semibold text-ink hover:bg-gold-mid"
-            >
-              Apply to Join
-              <ExternalLink className="h-4 w-4" aria-hidden="true" />
-              <span className="sr-only">(opens application form in new tab)</span>
-            </a>
+            {cta.external ? (
+              <a
+                href={cta.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="press inline-flex items-center justify-center gap-2.5 bg-gold px-9 py-4 text-sm font-semibold text-ink hover:bg-gold-mid"
+              >
+                {cta.label}
+                <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                <span className="sr-only">(opens application form in new tab)</span>
+              </a>
+            ) : (
+              <Link
+                to="/apply"
+                className="press inline-flex items-center justify-center gap-2.5 bg-gold px-9 py-4 text-sm font-semibold text-ink hover:bg-gold-mid"
+              >
+                {cta.label}
+              </Link>
+            )}
             <Link
               to="/recruiting"
               className="press inline-flex items-center justify-center gap-2 border border-background/30 px-9 py-4 text-sm font-semibold text-background hover:border-gold hover:text-gold"

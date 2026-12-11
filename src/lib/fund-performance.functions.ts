@@ -1,9 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import {
-  computeWindowStats,
-  type MonthlyPoint,
-  type PerfAnalytics,
-} from "@/lib/fund-analytics";
+import { computeWindowStats, type MonthlyPoint, type PerfAnalytics } from "@/lib/fund-analytics";
 
 export type PerfRow = {
   year: number;

@@ -183,7 +183,10 @@ export function industryLabel(industry: string): string {
 }
 
 /** Every industry key a holding can carry: the team buckets plus look-through ETFs. */
-export const KNOWN_INDUSTRIES: readonly string[] = [...Object.values(TEAM_INDUSTRIES).flat(), "ETF"];
+export const KNOWN_INDUSTRIES: readonly string[] = [
+  ...Object.values(TEAM_INDUSTRIES).flat(),
+  "ETF",
+];
 
 /**
  * The industry key for a ?sector= value, accepting either the key or its GICS
@@ -192,7 +195,9 @@ export const KNOWN_INDUSTRIES: readonly string[] = [...Object.values(TEAM_INDUST
  */
 export function industryFromParam(value: string): string | undefined {
   const v = value.trim().toLowerCase();
-  return KNOWN_INDUSTRIES.find((k) => k.toLowerCase() === v || industryLabel(k).toLowerCase() === v);
+  return KNOWN_INDUSTRIES.find(
+    (k) => k.toLowerCase() === v || industryLabel(k).toLowerCase() === v,
+  );
 }
 
 // URL-safe id for a team name ("Healthcare & Utilities" -> "healthcare-utilities").

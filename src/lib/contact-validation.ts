@@ -43,3 +43,39 @@ export function validateInquiry(
   if (Object.keys(errors).length > 0) return { ok: false, errors };
   return { ok: true, data: { topic: topic as Inquiry["topic"], name, email, message } };
 }
+
+/**
+ * Messages the server sends back for rejections the visitor can act on. Shared so
+ * the form can show them verbatim; anything else shows the generic retry notice.
+ */
+export const CONTACT_ERRORS = {
+  rateLimited:
+    "You've sent several messages in the last hour. Please try again later, or email smif26@purdue.edu.",
+  verification: "We couldn't verify the form. Please reload the page and try again.",
+} as const;
+
+/** Throttles on contact_inquiries, counted over the last hour. */
+export const CONTACT_LIMITS = { perEmailPerHour: 3, totalPerHour: 30 } as const;
+
+/**
+ * Origins allowed to submit the form. A request with no Origin header (a
+ * non-browser client) is let through to the other checks; a browser POST always
+ * carries one, so this stops other sites submitting through a visitor's browser.
+ */
+export function isAllowedContactOrigin(origin: string | null | undefined): boolean {
+  if (!origin) return true;
+  let url: URL;
+  try {
+    url = new URL(origin);
+  } catch {
+    return false;
+  }
+  const host = url.hostname;
+  if (url.protocol === "https:") {
+    if (host === "www.purduesmif.org" || host === "purduesmif.org") return true;
+    // This project's Vercel production and preview hosts only.
+    if (host.endsWith(".vercel.app") && host.startsWith("purdue-smif-hub")) return true;
+    return false;
+  }
+  return url.protocol === "http:" && (host === "localhost" || host === "127.0.0.1");
+}

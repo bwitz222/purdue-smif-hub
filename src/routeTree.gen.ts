@@ -28,6 +28,7 @@ import { Route as StudentManagedInvestmentFundsRouteImport } from './routes/stud
 import { Route as LearnGlossaryRouteImport } from './routes/learn_.glossary'
 import { Route as RecruitingBehavioralInterviewPrepRouteImport } from './routes/recruiting_.behavioral-interview-prep'
 import { Route as RecruitingTechnicalInterviewPrepRouteImport } from './routes/recruiting_.technical-interview-prep'
+import { Route as ResearchSlugRouteImport } from './routes/research_.$slug'
 import { Route as TeamIndexRouteImport } from './routes/team.index'
 import { Route as TeamSlugRouteImport } from './routes/team.$slug'
 import { Route as ApiPublicHooksComputeRiskRouteImport } from './routes/api/public/hooks/compute-risk'
@@ -132,6 +133,11 @@ const RecruitingTechnicalInterviewPrepRoute =
     path: '/recruiting/technical-interview-prep',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ResearchSlugRoute = ResearchSlugRouteImport.update({
+  id: '/research_/$slug',
+  path: '/research/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TeamIndexRoute = TeamIndexRouteImport.update({
   id: '/team/',
   path: '/team/',
@@ -181,6 +187,7 @@ export interface FileRoutesByFullPath {
   '/learn/glossary': typeof LearnGlossaryRoute
   '/recruiting/behavioral-interview-prep': typeof RecruitingBehavioralInterviewPrepRoute
   '/recruiting/technical-interview-prep': typeof RecruitingTechnicalInterviewPrepRoute
+  '/research/$slug': typeof ResearchSlugRoute
   '/team/$slug': typeof TeamSlugRoute
   '/team/': typeof TeamIndexRoute
   '/api/public/hooks/compute-risk': typeof ApiPublicHooksComputeRiskRoute
@@ -207,6 +214,7 @@ export interface FileRoutesByTo {
   '/learn/glossary': typeof LearnGlossaryRoute
   '/recruiting/behavioral-interview-prep': typeof RecruitingBehavioralInterviewPrepRoute
   '/recruiting/technical-interview-prep': typeof RecruitingTechnicalInterviewPrepRoute
+  '/research/$slug': typeof ResearchSlugRoute
   '/team/$slug': typeof TeamSlugRoute
   '/team': typeof TeamIndexRoute
   '/api/public/hooks/compute-risk': typeof ApiPublicHooksComputeRiskRoute
@@ -234,6 +242,7 @@ export interface FileRoutesById {
   '/learn_/glossary': typeof LearnGlossaryRoute
   '/recruiting_/behavioral-interview-prep': typeof RecruitingBehavioralInterviewPrepRoute
   '/recruiting_/technical-interview-prep': typeof RecruitingTechnicalInterviewPrepRoute
+  '/research_/$slug': typeof ResearchSlugRoute
   '/team/$slug': typeof TeamSlugRoute
   '/team/': typeof TeamIndexRoute
   '/api/public/hooks/compute-risk': typeof ApiPublicHooksComputeRiskRoute
@@ -262,6 +271,7 @@ export interface FileRouteTypes {
     | '/learn/glossary'
     | '/recruiting/behavioral-interview-prep'
     | '/recruiting/technical-interview-prep'
+    | '/research/$slug'
     | '/team/$slug'
     | '/team/'
     | '/api/public/hooks/compute-risk'
@@ -288,6 +298,7 @@ export interface FileRouteTypes {
     | '/learn/glossary'
     | '/recruiting/behavioral-interview-prep'
     | '/recruiting/technical-interview-prep'
+    | '/research/$slug'
     | '/team/$slug'
     | '/team'
     | '/api/public/hooks/compute-risk'
@@ -314,6 +325,7 @@ export interface FileRouteTypes {
     | '/learn_/glossary'
     | '/recruiting_/behavioral-interview-prep'
     | '/recruiting_/technical-interview-prep'
+    | '/research_/$slug'
     | '/team/$slug'
     | '/team/'
     | '/api/public/hooks/compute-risk'
@@ -341,6 +353,7 @@ export interface RootRouteChildren {
   LearnGlossaryRoute: typeof LearnGlossaryRoute
   RecruitingBehavioralInterviewPrepRoute: typeof RecruitingBehavioralInterviewPrepRoute
   RecruitingTechnicalInterviewPrepRoute: typeof RecruitingTechnicalInterviewPrepRoute
+  ResearchSlugRoute: typeof ResearchSlugRoute
   TeamSlugRoute: typeof TeamSlugRoute
   TeamIndexRoute: typeof TeamIndexRoute
   ApiPublicHooksComputeRiskRoute: typeof ApiPublicHooksComputeRiskRoute
@@ -483,6 +496,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RecruitingTechnicalInterviewPrepRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/research_/$slug': {
+      id: '/research_/$slug'
+      path: '/research/$slug'
+      fullPath: '/research/$slug'
+      preLoaderRoute: typeof ResearchSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/team/': {
       id: '/team/'
       path: '/team'
@@ -542,6 +562,7 @@ const rootRouteChildren: RootRouteChildren = {
   RecruitingBehavioralInterviewPrepRoute:
     RecruitingBehavioralInterviewPrepRoute,
   RecruitingTechnicalInterviewPrepRoute: RecruitingTechnicalInterviewPrepRoute,
+  ResearchSlugRoute: ResearchSlugRoute,
   TeamSlugRoute: TeamSlugRoute,
   TeamIndexRoute: TeamIndexRoute,
   ApiPublicHooksComputeRiskRoute: ApiPublicHooksComputeRiskRoute,

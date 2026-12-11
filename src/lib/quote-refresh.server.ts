@@ -26,6 +26,12 @@ export const QUOTE_ATTEMPT_KEY = "quotes_last_attempt";
 const COOLDOWN_MS = 5 * 60 * 1000;
 /** Cache older than this is refreshed by the next visitor. */
 const REFRESH_AFTER_MS = 6 * 60 * 60 * 1000;
+/**
+ * Never call the provider more often than this from the visitor path, whatever
+ * the cache age. Without it, a stale or failing refresh retried on every page
+ * view, which is how a handful of requests could exhaust Polygon's free tier.
+ */
+export const MIN_ATTEMPT_GAP_MS = 5 * 60 * 1000;
 /** While the cache is behind the latest completed session, retry at most this often. */
 const CATCH_UP_RETRY_MS = 30 * 60 * 1000;
 
@@ -108,6 +114,17 @@ function buildQuoteRows(
   return rows;
 }
 
+/** Requested symbols with no row in this refresh. */
+export function missingSymbols(symbols: string[], rows: { symbol: string }[]): string[] {
+  const got = new Set(rows.map((r) => r.symbol));
+  return symbols.filter((s) => !got.has(s));
+}
+
+/** The session marker may move only when every requested symbol was repriced. */
+export function shouldAdvanceSession(symbols: string[], rows: { symbol: string }[]): boolean {
+  return symbols.length > 0 && missingSymbols(symbols, rows).length === 0;
+}
+
 /** quote_meta values as epoch milliseconds (0 when absent). */
 export async function readMeta(
   supabaseAdmin: SupabaseAdmin,
@@ -143,6 +160,7 @@ export function needsRefresh(opts: {
   lastAttemptMs: number;
   now: number;
 }): boolean {
+  if (opts.now - opts.lastAttemptMs < MIN_ATTEMPT_GAP_MS) return false;
   if (opts.ageMs > REFRESH_AFTER_MS) return true;
   if (!opts.sessionDate) return false;
   const behind = sessionsBehind(opts.sessionDate, new Date(opts.now)) > 0;
@@ -150,7 +168,14 @@ export function needsRefresh(opts: {
 }
 
 export type RefreshOutcome =
-  | { status: "ok"; updated: number; sessionDate: string; fetchedAt: string }
+  | {
+      status: "ok";
+      updated: number;
+      sessionDate: string;
+      fetchedAt: string;
+      /** Requested symbols the provider had no bar for; the session marker is not advanced. */
+      missing: string[];
+    }
   | { status: "no-bars" | "rate-limited" | "unauthorized" }
   | { status: "db-error"; error: string };
 
@@ -170,12 +195,21 @@ export async function refreshQuoteCache(
 
   const fetchedAt = new Date().toISOString();
   const rows = buildQuoteRows(symbols, latest, prior, fetchedAt);
+  const missing = missingSymbols(symbols, rows);
   if (rows.length > 0) {
     const { error } = await supabaseAdmin
       .from("quote_cache")
       .upsert(rows, { onConflict: "symbol" });
     if (error) return { status: "db-error", error: error.message };
-    await writeMeta(supabaseAdmin, QUOTE_SESSION_KEY, Date.parse(`${latestDate}T00:00:00Z`));
   }
-  return { status: "ok", updated: rows.length, sessionDate: latestDate, fetchedAt };
+  // The session marker means "every held position is priced as of this close".
+  // Advance it only when that is true; a partial refresh leaves the page saying
+  // the data is behind (and keeps the catch-up retry running) rather than
+  // claiming a close some positions were never repriced to.
+  if (shouldAdvanceSession(symbols, rows)) {
+    await writeMeta(supabaseAdmin, QUOTE_SESSION_KEY, Date.parse(`${latestDate}T00:00:00Z`));
+  } else {
+    console.error(`[quotes] no ${latestDate} bar for: ${missing.join(", ")}; session not advanced`);
+  }
+  return { status: "ok", updated: rows.length, sessionDate: latestDate, fetchedAt, missing };
 }

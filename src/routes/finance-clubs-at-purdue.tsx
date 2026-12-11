@@ -9,7 +9,7 @@ import {
   PAGE_META,
   jsonLd,
 } from "@/lib/seo";
-import { applyUrl } from "@/lib/apply-url";
+import { applyCta } from "@/lib/apply-url";
 import { Reveal, RevealGroup, RevealItem } from "@/components/Reveal";
 import { OnThisPage, type PageSection } from "@/components/OnThisPage";
 
@@ -29,21 +29,21 @@ const PAGE_DESCRIPTION = PAGE_META.financeClubs.description;
 // edited 2026-11-10. Bump DATE_MODIFIED (and the visible line below) whenever
 // the guide's content changes; do not derive it from the clock.
 const DATE_PUBLISHED = "2026-08-14";
-const DATE_MODIFIED = "2026-11-10";
-const UPDATED_LABEL = "November 2026";
+const DATE_MODIFIED = "2026-12-11";
+const UPDATED_LABEL = "December 2026";
 
 /**
  * Category landing page.
  *
  * The fund ranks first for its own name and nowhere at all for the queries
- * students actually type — "Purdue finance clubs", "best investment clubs at
- * Purdue". Those results are owned by BoilerLink, the Daniels club directory,
+ * students actually type ("Purdue finance clubs", "best investment clubs at
+ * Purdue"). Those results are owned by BoilerLink, the Daniels club directory,
  * and LinkedIn. This page exists to compete for that intent.
  *
  * The strategy is honesty, not positioning: a page that describes the other
  * organizations fairly is the one an answer engine will quote, and the one a
  * prospective analyst will trust. Descriptions are deliberately kept at the
- * level of what each org is *for* — specific meeting times and offerings
+ * level of what each org is *for*: specific meeting times and offerings
  * change every semester, so we point at BoilerLink for the current details
  * rather than publishing facts about other clubs that will quietly go stale.
  */
@@ -92,7 +92,7 @@ const ORGS: Org[] = [
     name: "Student Managed Investment Fund",
     short: "SMIF",
     focus: "Fundamental equity and fixed income research, portfolio management",
-    realMoney: "Yes — real university capital",
+    realMoney: "Yes: real university capital",
     bestFor: "Asset management, equity research, and investing roles",
   },
   {
@@ -192,6 +192,7 @@ export const Route = createFileRoute("/finance-clubs-at-purdue")({
 });
 
 function FinanceClubs() {
+  const cta = applyCta("finance-clubs-guide", { open: "Apply to Join", closed: "How to Join" });
   return (
     <>
       {/* ── Page header ───────────────────────────────────────────── */}
@@ -203,7 +204,7 @@ function FinanceClubs() {
               className="font-display font-bold text-background max-w-4xl"
               style={{ fontSize: "clamp(2.6rem, 5.5vw, 4.8rem)", lineHeight: "1.04" }}
             >
-              Finance and investment
+              Finance and investment{" "}
               <br />
               clubs at <span className="text-gold/80">Purdue.</span>
             </h1>
@@ -213,7 +214,7 @@ function FinanceClubs() {
               Purdue University has a deep bench of finance and investment organizations, and most
               students interested in markets end up joining more than one. This guide covers the
               main ones, what each is actually for, and how to choose. It is written by the Student
-              Managed Investment Fund — the club that manages real university capital — so we have
+              Managed Investment Fund, the club that manages real university capital, so we have
               said plainly where we fit and where another organization is the better first stop.
             </p>
             <p className="mt-4 text-sm text-on-dark-muted">
@@ -241,8 +242,8 @@ function FinanceClubs() {
             </h2>
             <div className="mt-8 space-y-5 text-muted-foreground leading-relaxed">
               <p>
-                Finance clubs at Purdue split roughly three ways. Some exist to teach you the craft
-                — valuation, financial statements, how a market actually clears. Some exist to get
+                Finance clubs at Purdue split roughly three ways. Some exist to teach you the craft:
+                valuation, financial statements, how a market actually clears. Some exist to get
                 you a specific job, and organize around the recruiting calendar for banking,
                 consulting, or wealth management. And one manages a real portfolio with real money
                 and real consequences.
@@ -258,7 +259,7 @@ function FinanceClubs() {
                 The one distinction worth understanding before you apply anywhere: whether the
                 portfolio is real. Most student organizations run simulated or educational books,
                 which is a perfectly good way to learn. The Student Managed Investment Fund invests
-                actual university capital, which changes the character of the work — positions are
+                actual university capital, which changes the character of the work. Positions are
                 voted on, performance is benchmarked against the S&amp;P 500 and reported quarterly,
                 and a bad thesis costs the university money rather than points in a game.
               </p>
@@ -291,7 +292,14 @@ function FinanceClubs() {
           {/* Wide table scrolls inside its own container so the page body never
               scrolls horizontally on mobile. */}
           <Reveal>
-            <div className="overflow-x-auto border border-border">
+            {/* Focusable with a name, so keyboard users can scroll it (axe
+                scrollable-region-focusable failed here on mobile). */}
+            <div
+              role="region"
+              aria-label="Comparison of finance clubs at Purdue, scrollable horizontally"
+              tabIndex={0}
+              className="overflow-x-auto border border-border focus:outline-none focus-visible:ring-2 focus-visible:ring-gold"
+            >
               <table className="w-full min-w-[46rem] border-collapse text-left text-sm">
                 <caption className="sr-only">
                   Finance and investment organizations at Purdue University compared by focus,
@@ -470,26 +478,35 @@ function FinanceClubs() {
               className="font-display font-bold text-background"
               style={{ fontSize: "clamp(2rem, 4vw, 3.4rem)", lineHeight: "1.06" }}
             >
-              Think the real portfolio
+              Think the real portfolio{" "}
               <br />
               is the one you want?
             </h2>
             <p className="mt-6 text-on-dark-secondary leading-relaxed">
               Applications open each fall and spring. We recruit for curiosity, work ethic, and
-              intellectual honesty, not pedigree — and we have taken students from every major at
+              intellectual honesty, not pedigree, and we have taken students from every major at
               Purdue.
             </p>
             <div className="mt-10 flex flex-wrap gap-4">
-              <a
-                href={applyUrl("finance-clubs-guide")}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="press group inline-flex items-center gap-2.5 bg-gold px-8 py-3.5 text-sm font-semibold text-ink hover:bg-gold-mid"
-              >
-                Apply to Join
-                <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                <span className="sr-only">(opens application form in new tab)</span>
-              </a>
+              {cta.external ? (
+                <a
+                  href={cta.href}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="press group inline-flex items-center gap-2.5 bg-gold px-8 py-3.5 text-sm font-semibold text-ink hover:bg-gold-mid"
+                >
+                  {cta.label}
+                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                  <span className="sr-only">(opens application form in new tab)</span>
+                </a>
+              ) : (
+                <Link
+                  to="/apply"
+                  className="press group inline-flex items-center gap-2.5 bg-gold px-8 py-3.5 text-sm font-semibold text-ink hover:bg-gold-mid"
+                >
+                  {cta.label}
+                </Link>
+              )}
               <Link
                 to="/recruiting"
                 className="press inline-flex items-center gap-2.5 border border-background/25 px-8 py-3.5 text-sm font-semibold text-background hover:border-gold hover:text-gold"

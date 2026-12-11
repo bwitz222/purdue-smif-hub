@@ -269,7 +269,7 @@ function GuideSummary({
 }
 
 function Recruiting() {
-  // SSR-safe "now" — null on server, set on client mount
+  // SSR-safe "now": null on server, set on client mount
   const [nowMs, setNowMs] = useState<number | null>(null);
   useEffect(() => {
     setNowMs(Date.now());
