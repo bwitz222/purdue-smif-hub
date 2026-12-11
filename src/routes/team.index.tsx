@@ -249,6 +249,33 @@ function Team() {
     (showFaculty ? filteredFaculty.length : 0);
 
   const hasFilter = query.length > 0 || group !== "all" || sectorFilter !== "all";
+
+  // Typing a search while scrolled into the roster used to leave the visitor
+  // looking at blank space: the shorter result list (or the empty state) sat
+  // above the viewport, hidden behind the sticky bars, or below the fold when
+  // starting from the top. After each query change, bring the start of the
+  // results to just under the filter bar if it is out of view.
+  const filterBarRef = useRef<HTMLDivElement | null>(null);
+  const noResultsRef = useRef(totalResults === 0);
+  noResultsRef.current = totalResults === 0;
+  const skipFirstQueryEffect = useRef(true);
+  useEffect(() => {
+    if (skipFirstQueryEffect.current) {
+      skipFirstQueryEffect.current = false;
+      return;
+    }
+    const grid = gridRef.current;
+    const bar = filterBarRef.current;
+    if (!grid || !bar) return;
+    // Where the bar's bottom edge sits once it is stuck under the header. Its
+    // live position is no use here: before the page scrolls far enough the bar
+    // is not stuck yet, and after the list shrinks it can be scrolled away.
+    const stuckBottom = (parseFloat(getComputedStyle(bar).top) || 0) + bar.offsetHeight;
+    const top = grid.getBoundingClientRect().top;
+    const hiddenAbove = top < stuckBottom - 1;
+    const emptyBelowFold = noResultsRef.current && top > window.innerHeight - 200;
+    if (hiddenAbove || emptyBelowFold) window.scrollBy({ top: top - stuckBottom });
+  }, [query]);
   // On a phone the unfiltered roster ran to about 46,700px, most of it the
   // eight sector teams. In that one view each sector team collapses to its
   // header with a show/hide button below the md breakpoint. Any search or chip
@@ -332,7 +359,10 @@ function Team() {
       </section>
 
       {/* Sticky filter bar — chip row works on mobile and desktop. */}
-      <div className="sticky top-14 z-30 border-b border-border bg-background/95 backdrop-blur-md">
+      <div
+        ref={filterBarRef}
+        className="sticky top-14 z-30 border-b border-border bg-background/95 backdrop-blur-md"
+      >
         <div className="container-prose py-3 md:py-4 flex flex-col gap-3">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-4">
             <div className="relative flex-1 md:max-w-md">

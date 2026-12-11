@@ -5,7 +5,7 @@ import { FOOTER_NAV } from "@/lib/nav";
 
 export function SiteFooter() {
   return (
-    <footer className="border-t border-border bg-ink text-background">
+    <footer className="border-t border-white/10 bg-ink text-background">
       <div className="container-prose grid gap-12 py-16 md:grid-cols-5">
         <div className="md:col-span-2">
           <div className="flex items-center gap-3">
