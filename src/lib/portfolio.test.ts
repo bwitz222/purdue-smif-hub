@@ -8,6 +8,9 @@ import {
   teamAllocations,
   teamForIndustry,
   teamSlug,
+  industryLabel,
+  industryFromParam,
+  KNOWN_INDUSTRIES,
 } from "@/lib/portfolio";
 
 // The /sectors cards and the /holdings sector allocation are two views of one
@@ -107,5 +110,26 @@ describe("topMovers", () => {
     const { gainers, losers } = topMovers(rows);
     expect(gainers.map((g) => g.symbol)).toEqual(["A", "B", "C"]);
     expect(losers.map((l) => l.symbol)).toEqual(["G", "F", "E"]);
+  });
+});
+
+describe("industry display names", () => {
+  it("shows GICS sector names, not the feed's labels", () => {
+    expect(industryLabel("Consumer Cyclical")).toBe("Consumer Discretionary");
+    expect(industryLabel("Consumer Defensive")).toBe("Consumer Staples");
+    expect(industryLabel("Technology")).toBe("Information Technology");
+    expect(industryLabel("Healthcare")).toBe("Health Care");
+    expect(industryLabel("Financials")).toBe("Financials");
+  });
+
+  it("knows every industry a current holding carries", () => {
+    for (const h of holdings) expect(KNOWN_INDUSTRIES).toContain(h.industry);
+  });
+
+  it("accepts a ?sector= value as the key or the GICS label, and rejects the rest", () => {
+    expect(industryFromParam("Consumer Cyclical")).toBe("Consumer Cyclical");
+    expect(industryFromParam("consumer discretionary")).toBe("Consumer Cyclical");
+    expect(industryFromParam("Health Care")).toBe("Healthcare");
+    expect(industryFromParam("Bogus")).toBeUndefined();
   });
 });

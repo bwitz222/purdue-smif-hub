@@ -414,7 +414,7 @@ function Sectors() {
                     </div>
                   </div>
                   <div className="mt-6">
-                    <div className="text-[10px] font-mono uppercase tracking-[0.22em] text-muted-foreground">
+                    <div className="text-xs font-mono text-muted-foreground">
                       {pms.length > 1 ? "Portfolio Managers" : "Portfolio Manager"}
                     </div>
                     <div className="mt-1.5 text-sm text-ink">
@@ -439,7 +439,7 @@ function Sectors() {
                     <Link
                       to="/team"
                       search={{ sector: name }}
-                      className="link-underline inline-flex min-h-6 items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-gold-deep hover:text-ink transition-colors"
+                      className="link-underline inline-flex min-h-6 items-center gap-1.5 text-sm font-bold text-gold-deep hover:text-ink"
                     >
                       View team
                       <ArrowRight className="h-3.5 w-3.5 arrow-slide" />

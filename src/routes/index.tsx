@@ -7,7 +7,7 @@ import teamPhoto800 from "@/assets/team-photo-800.webp";
 import teamPhoto from "@/assets/team-photo.webp";
 import campusImg from "@/assets/hero-campus.webp";
 import { PLACEMENT_FIRMS } from "@/data/fund-facts";
-import { applyUrl } from "@/lib/apply-url";
+import { applyCta, type ApplyPlacement } from "@/lib/apply-url";
 import {
   ArrowRight,
   TrendingUp,
@@ -20,10 +20,10 @@ import {
 import { CountUp } from "@/components/CountUp";
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
-import { getFundStats } from "@/lib/fund-stats.functions";
+import { getFundStats, type FundStats } from "@/lib/fund-stats.functions";
 import { getPublications } from "@/lib/publications.functions";
 import { SERIES_LABEL } from "@/lib/publication-series";
-import { sectorTeams, totalMemberCount } from "@/data/team";
+import { sectorTeams, studentCount } from "@/data/team";
 import { liveQueryOptions } from "@/lib/live-query";
 
 import { Reveal, RevealGroup, RevealItem } from "@/components/Reveal";
@@ -37,7 +37,17 @@ const HOME_DESCRIPTION =
 export const Route = createFileRoute("/")({
   // The three newest publications, rendered server-side so the home page links
   // straight into fresh research (getPublications degrades to [] on failure).
-  loader: async () => ({ latest: (await getPublications()).slice(0, 3) }),
+  // Fund stats are fetched here too, so the server-rendered HTML carries the live
+  // AUM instead of the fallback (crawlers and no-JS readers used to see "$600K"
+  // while the page animated to the real figure). getFundStats returns null on
+  // failure; the catch covers a transport error, so the loader never throws.
+  loader: async () => {
+    const [publications, stats] = await Promise.all([
+      getPublications(),
+      getFundStats().catch(() => null),
+    ]);
+    return { latest: publications.slice(0, 3), stats };
+  },
   component: Index,
   head: () => ({
     meta: [
@@ -60,22 +70,54 @@ export const Route = createFileRoute("/")({
   }),
 });
 
-// Last-resort fallback used ONLY when the fund_stats table fetch fails.
-// The live values come from the DB (computed server-side from holdings ×
-// latest quotes + cash). Refresh aum_display whenever the fund's assets move
-// materially so a failed fetch still shows a reasonable approximation.
-//
-// Headcount and team count are DERIVED, not typed in. team.ts warns that
-// hardcoding the roster size "is how the site ended up claiming 52, 54, and
-// '50+' at the same time" — and this object was still the one saying "50+"
-// against an actual 35. Deriving them means the roster is the single source
-// of truth and these can never drift again.
-const FALLBACK_STATS = {
+// Last-resort fallback used ONLY when the fund_stats fetch fails. The live AUM
+// is computed server-side from holdings at the latest closes plus cash. Refresh
+// aum_display whenever the fund's assets move materially so a failed fetch still
+// shows a reasonable approximation.
+const FALLBACK_STATS: FundStats = {
   aum_display: "$600K",
-  active_members: String(totalMemberCount),
+  aum_value: null,
   founded_year: 1995,
-  sector_teams: sectorTeams.length,
+  cash_holdings: 0,
 };
+
+// Headcount and team count are always derived from the roster, never read from
+// the database: the fund_stats row was typed by hand and had drifted to "50+"
+// members and 10 teams against 49 students and 8 equity sector teams. Faculty
+// advisors are not counted as members.
+const MEMBER_COUNT = studentCount;
+const EQUITY_SECTOR_TEAMS = sectorTeams.length;
+
+/** AUM for running prose, in house style ("$604,000", never "$604K"). */
+function aumForProse(stats: FundStats): string {
+  const parsed = parseStatDisplay(stats.aum_display);
+  const fromDisplay = /^k$/i.test(parsed.suffix.trim()) ? parsed.value * 1000 : parsed.value;
+  const value = stats.aum_value ?? fromDisplay;
+  return `$${(Math.round(value / 1000) * 1000).toLocaleString("en-US")}`;
+}
+
+/**
+ * Apply button that follows the application window. While applications are
+ * closed it links to the on-site "how to join" page instead of the expired form.
+ */
+function ApplyButton({ placement, className }: { placement: ApplyPlacement; className: string }) {
+  const cta = applyCta(placement, { open: "Apply to Join" });
+  if (cta.external) {
+    return (
+      <a href={cta.href} target="_blank" rel="noopener noreferrer" className={className}>
+        {cta.label}
+        <ExternalLink className="h-4 w-4" aria-hidden="true" />
+        <span className="sr-only">(opens application form in new tab)</span>
+      </a>
+    );
+  }
+  return (
+    <Link to={cta.href} className={className}>
+      {cta.label}
+      <ArrowRight className="h-4 w-4 arrow-slide" aria-hidden="true" />
+    </Link>
+  );
+}
 
 // Parse a display string like "$600K" or "50+" into { prefix, value, suffix }
 // so CountUp can animate the numeric portion while preserving formatting.
@@ -104,23 +146,24 @@ const PILLARS = [
 ];
 
 function Index() {
-  const { latest } = Route.useLoaderData();
+  const { latest, stats: loaderStats } = Route.useLoaderData();
   const fetchStats = useServerFn(getFundStats);
   const { data: fundStats } = useQuery({
     queryKey: ["fund-stats"],
     queryFn: () => fetchStats(),
+    initialData: loaderStats ?? undefined,
     ...liveQueryOptions,
   });
   const s = fundStats ?? FALLBACK_STATS;
   const currentYear = new Date().getFullYear();
   const trackRecordYears = Math.max(0, currentYear - s.founded_year);
   const aum = parseStatDisplay(s.aum_display);
-  const members = parseStatDisplay(s.active_members);
+  const aumProse = aumForProse(s);
   const STATS = [
-    { kind: "aum" as const, label: "Assets Under Management", sub: "actively deployed" },
-    { kind: "members" as const, label: "Active Members", sub: "across all years" },
+    { kind: "aum" as const, label: "Assets Under Management", sub: "holdings plus cash" },
+    { kind: "members" as const, label: "Student Members", sub: "across all years" },
     { kind: "track" as const, label: "Years Investing", sub: `since est. ${s.founded_year}` },
-    { kind: "sectors" as const, label: "Sector Coverage Teams", sub: "bottom-up research" },
+    { kind: "sectors" as const, label: "Equity Sector Teams", sub: "bottom-up research" },
   ];
   return (
     <>
@@ -161,7 +204,7 @@ function Index() {
                 className="animate-fade-up delay-200 font-display font-bold text-background"
                 style={{ fontSize: "clamp(2.25rem, 4.2vw, 3.5rem)", lineHeight: "1.06" }}
               >
-                Purdue <span className="text-gold">Student</span> Managed
+                Purdue <span className="text-gold">Student</span> Managed{" "}
                 <br />
                 Investment Fund
               </h1>
@@ -175,20 +218,14 @@ function Index() {
               <p className="animate-fade-up delay-400 mt-8 max-w-2xl text-on-dark-primary text-base leading-relaxed">
                 The Purdue Student Managed Investment Fund (SMIF) is a student-run investment fund
                 at Purdue University's Daniels School of Business. Founded in {s.founded_year}, SMIF
-                manages {s.aum_display} of real university capital across U.S. equities and fixed
+                manages about {aumProse} of real university capital across U.S. equities and fixed
                 income, benchmarked against the S&amp;P 500 and reported quarterly.
               </p>
               <div className="animate-fade-up delay-500 mt-10 flex flex-wrap gap-4">
-                <a
-                  href={applyUrl("home-hero")}
-                  target="_blank"
-                  rel="noopener noreferrer"
+                <ApplyButton
+                  placement="home-hero"
                   className="press group inline-flex items-center gap-2.5 bg-gold px-8 py-3.5 text-sm font-semibold text-ink hover:bg-gold-mid"
-                >
-                  Apply to Join
-                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
-                  <span className="sr-only">(opens application form in new tab)</span>
-                </a>
+                />
                 <Link
                   to="/holdings"
                   className="press inline-flex items-center gap-2.5 border border-background/25 px-8 py-3.5 text-sm font-semibold text-background hover:border-gold hover:text-gold"
@@ -241,18 +278,14 @@ function Index() {
                       <span>{aum.suffix}</span>
                     </>
                   ) : stat.kind === "members" ? (
-                    <>
-                      {members.prefix && <span>{members.prefix}</span>}
-                      <CountUp to={members.value} duration={1.4} />
-                      <span>{members.suffix}</span>
-                    </>
+                    <CountUp to={MEMBER_COUNT} duration={1.4} />
                   ) : stat.kind === "track" ? (
                     <>
                       <CountUp to={trackRecordYears} duration={1.2} />
                       <span>Y+</span>
                     </>
                   ) : (
-                    <CountUp to={s.sector_teams} duration={1.0} />
+                    <CountUp to={EQUITY_SECTOR_TEAMS} duration={1.0} />
                   )}
                 </div>
                 <div className="mt-4 text-[10px] uppercase tracking-[0.24em] text-on-dark-secondary font-medium">
@@ -286,7 +319,7 @@ function Index() {
             <p>
               The Purdue Student Managed Investment Fund (SMIF) is a student-run investment fund at
               Purdue University's Daniels School of Business, founded in {s.founded_year}. Students
-              manage real university capital, currently {s.aum_display}, across U.S. equities and
+              manage real university capital, currently about {aumProse}, across U.S. equities and
               fixed income, under a written investment policy statement and faculty oversight.
             </p>
             <p>
@@ -334,9 +367,9 @@ function Index() {
               className="font-display font-bold text-background"
               style={{ fontSize: "clamp(2.4rem, 5vw, 4.5rem)" }}
             >
-              Real capital.
+              Real capital.{" "}
               <br />
-              Real research.
+              Real research.{" "}
               <br />
               <span className="text-gold/70">Real outcomes.</span>
             </h2>
@@ -399,7 +432,7 @@ function Index() {
                 className="font-display font-bold text-ink"
                 style={{ fontSize: "clamp(2.2rem, 4.5vw, 3.75rem)" }}
               >
-                Three pillars
+                Three pillars{" "}
                 <br />
                 of the fund
               </h2>
@@ -501,7 +534,7 @@ function Index() {
         <Reveal className="container-prose flex flex-col md:flex-row items-start md:items-center justify-between gap-10">
           <div>
             <h2 className="font-display text-3xl md:text-4xl font-bold text-ink">
-              Benchmarked against the S&amp;P 500.
+              Benchmarked against the S&amp;P 500.{" "}
               <br className="hidden md:block" />
               Reported every quarter.
             </h2>
@@ -546,7 +579,7 @@ function Index() {
             className="font-display font-bold text-background"
             style={{ fontSize: "clamp(2.4rem, 5.5vw, 4.5rem)" }}
           >
-            Ready to invest
+            Ready to invest{" "}
             <br />
             in your future?
           </h2>
@@ -555,16 +588,10 @@ function Index() {
             students from every college at Purdue.
           </p>
           <div className="mt-10 flex flex-col sm:flex-row gap-4 justify-center">
-            <a
-              href={applyUrl("home-cta")}
-              target="_blank"
-              rel="noopener noreferrer"
+            <ApplyButton
+              placement="home-cta"
               className="press group inline-flex items-center justify-center gap-2.5 bg-gold px-9 py-4 text-sm font-semibold text-ink hover:bg-gold-mid cursor-pointer"
-            >
-              Apply to Join
-              <ExternalLink className="h-4 w-4" aria-hidden="true" />
-              <span className="sr-only">(opens application form in new tab)</span>
-            </a>
+            />
             <Link
               to="/team"
               className="press inline-flex items-center justify-center gap-2 border border-background/20 px-9 py-4 text-sm font-semibold text-background hover:border-gold hover:text-gold cursor-pointer"

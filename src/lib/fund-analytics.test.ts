@@ -4,6 +4,8 @@ import {
   computeAnalytics,
   computeWindowStats,
   WINDOW_MONTHS,
+  addMonths,
+  monthRuns,
   type MonthlyPoint,
 } from "./fund-analytics";
 
@@ -177,5 +179,68 @@ describe("computeAnalytics", () => {
     expect(a.beta).toBeCloseTo(1, 6);
     expect(a.annualized_alpha_pct).toBeCloseTo(0, 6);
     expect(a.tracking_error_pct).toBeCloseTo(0, 6);
+  });
+});
+
+describe("calendar windows across a gap in the statements", () => {
+  // 120 consecutive months, then drop three 0% months (indices 100 to 102) the
+  // way the real series has no rows for Dec 2024 to Feb 2025. Dropping 0% months
+  // leaves cumulative growth unchanged, so the rest of the series stays valid.
+  const withGap = () =>
+    build(Array.from({ length: 120 }, (_, i) => ({ smif: i >= 100 && i <= 102 ? 0 : 1 }))).filter(
+      (_, i) => i < 100 || i > 102,
+    );
+
+  it("takes the trailing 60 CALENDAR months, not the last 60 rows", () => {
+    const full = withGap();
+    expect(full).toHaveLength(117);
+    const w = computeWindowStats(full, 60)!;
+    // Window opens 59 calendar months before the last month: index 60.
+    expect(w.series[0].month).toBe(addMonths(full[full.length - 1].month, -59));
+    expect(w.calendar_months).toBe(60);
+    expect(w.months).toBe(57);
+    expect(w.missing_months).toEqual(["2008-05-01", "2008-06-01", "2008-07-01"]);
+  });
+
+  it("still supports the 5Y label when the gap leaves fewer than 60 rows", () => {
+    // 62 calendar months, 3 missing: 59 rows, but history reaches back 5 years.
+    const full = build(
+      Array.from({ length: 62 }, (_, i) => ({ smif: i >= 20 && i <= 22 ? 0 : 1 })),
+    ).filter((_, i) => i < 20 || i > 22);
+    expect(full).toHaveLength(59);
+    expect(computeWindowStats(full, 60)).not.toBeNull();
+    // ...and refuses when the history is genuinely shorter than the window.
+    expect(computeWindowStats(full.slice(5), 60)).toBeNull();
+  });
+
+  it("annualizes over measured months only, excluding bridge and missing months", () => {
+    const monthly = (Math.pow(1.1, 1 / 12) - 1) * 100;
+    const rows = Array.from({ length: 125 }, (_, i) => {
+      if (i === 99 || i === 103) return { smif: 0, transition: true };
+      if (i >= 100 && i <= 102) return { smif: 0 };
+      return { smif: monthly };
+    });
+    const full = build(rows).filter((_, i) => i < 100 || i > 102);
+    const w = computeWindowStats(full, null)!;
+    // 125 calendar months, 3 missing, 2 bridged: 120 measured months at 10%/yr.
+    expect(w.measured_months).toBe(120);
+    expect(w.bridge_months).toHaveLength(2);
+    expect(w.missing_months).toHaveLength(3);
+    // Row-count annualization (122 rows) would give about 9.83%.
+    expect(w.analytics.annualized_return_pct).toBeCloseTo(10, 2);
+  });
+});
+
+describe("month helpers", () => {
+  it("adds months across year boundaries", () => {
+    expect(addMonths("2024-11-01", 3)).toBe("2025-02-01");
+    expect(addMonths("2025-02-01", -59)).toBe("2020-03-01");
+  });
+
+  it("groups consecutive months into runs", () => {
+    expect(monthRuns(["2025-02-01", "2024-12-01", "2025-01-01", "2025-04-01"])).toEqual([
+      ["2024-12-01", "2025-02-01"],
+      ["2025-04-01", "2025-04-01"],
+    ]);
   });
 });

@@ -43,26 +43,16 @@ const OG_ALT_BY_URL: Record<string, string> = {
 export const ogAlt = (image: string) => OG_ALT_BY_URL[image] ?? OG_IMAGE_ALT;
 
 /**
- * Intrinsic pixel size of each social card, keyed by URL.
+ * Intrinsic pixel size of the social cards.
  *
- * These MUST match the file on disk. Declaring a size the image doesn't have
- * makes crawlers reserve the wrong box: Facebook and LinkedIn size the
- * preview from these tags before they finish fetching the image, so a wrong
- * value renders a stretched or letterboxed card. Only /apply and /contact
- * were ever actually 1216x640; the other nine cards are 1536x1024, and the
- * finance-clubs card is 1200x630.
+ * This MUST match the files on disk. Declaring a size the image doesn't have
+ * makes crawlers reserve the wrong box: Facebook and LinkedIn size the preview
+ * from these tags before they finish fetching the image. Every card is
+ * 1200x630, the 1.91:1 ratio X, LinkedIn and Slack use for large previews; the
+ * old 1536x1024 cards were cropped top and bottom. scripts/make-og-images.py
+ * builds them, and seo.test reads each JPEG to hold this in place.
  */
-const OG_SIZE_1216 = { width: "1216", height: "640" } as const;
-const OG_SIZE_1536 = { width: "1536", height: "1024" } as const;
-const OG_SIZE_1200 = { width: "1200", height: "630" } as const;
-
-const OG_SIZE_BY_URL: Record<string, { width: string; height: string }> = {
-  [`${SITE_URL}/og-apply.jpg`]: OG_SIZE_1216,
-  [`${SITE_URL}/og-contact.jpg`]: OG_SIZE_1216,
-  [OG_FINANCE_CLUBS]: OG_SIZE_1200,
-};
-
-const ogSize = (image: string) => OG_SIZE_BY_URL[image] ?? OG_SIZE_1536;
+const OG_SIZE = { width: "1200", height: "630" } as const;
 
 export const canonical = (path: string) => `${SITE_URL}${path}`;
 
@@ -75,7 +65,7 @@ export const ORG_ID = `${SITE_URL}/#organization`;
  * pages and the Article `dateModified` read it. It is never stamped from the
  * clock: a lastmod that changes on every request teaches crawlers to ignore it.
  */
-export const LAST_CONTENT_UPDATE = "2026-11-10";
+export const LAST_CONTENT_UPDATE = "2026-12-11";
 
 /**
  * Serialize a value for an inline <script type="application/ld+json">.
@@ -129,7 +119,7 @@ export function socialMeta({
   /** Overrides the per-card default from OG_ALT_BY_URL. */
   imageAlt?: string;
 }) {
-  const { width, height } = ogSize(image);
+  const { width, height } = OG_SIZE;
   const alt = imageAlt ?? ogAlt(image);
   return [
     { property: "og:title", content: title },
@@ -192,17 +182,26 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
  * results and treats placeholders such as "TBD" as invalid, so an item with an
  * unconfirmed date, time or place stays in the visible calendar only.
  */
-export function isEmittableEvent(ev: {
-  iso?: string | null;
-  time?: string | null;
-  location?: string | null;
-}): boolean {
+export function isEmittableEvent(
+  ev: {
+    iso?: string | null;
+    time?: string | null;
+    location?: string | null;
+  },
+  /**
+   * When both are given, an event that has already ended is not emittable: a
+   * finished event still marked EventScheduled is a stale claim, and search
+   * engines discount event markup that lies about its status.
+   */
+  timing?: { endMs: number; nowMs: number },
+): boolean {
   const iso = (ev.iso ?? "").trim();
   const time = (ev.time ?? "").trim();
   const location = (ev.location ?? "").trim();
   if (!ISO_DATE.test(iso)) return false;
   if (!time || PLACEHOLDER.test(time)) return false;
   if (!location || PLACEHOLDER.test(location)) return false;
+  if (timing && timing.endMs <= timing.nowMs) return false;
   return true;
 }
 
@@ -281,7 +280,8 @@ export function holdingsDatasetLd(asOf?: string | null) {
       "Portfolio weight",
       "Sector allocation",
     ],
-    ...(asOf && ISO_DATE.test(asOf) ? { dateModified: asOf } : {}),
+    // A snapshot: the positions as of one close, so the coverage is that day.
+    ...(asOf && ISO_DATE.test(asOf) ? { dateModified: asOf, temporalCoverage: asOf } : {}),
   };
 }
 

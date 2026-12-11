@@ -1,0 +1,6 @@
+# Security contact for www.purduesmif.org (RFC 9116).
+# Please report vulnerabilities privately to the address below.
+Contact: mailto:smif26@purdue.edu
+Expires: 2027-12-11T00:00:00.000Z
+Preferred-Languages: en
+Canonical: https://www.purduesmif.org/.well-known/security.txt

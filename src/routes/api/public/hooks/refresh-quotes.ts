@@ -1,21 +1,17 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { hookSecretMatches, methodNotAllowed, unauthorized } from "@/lib/hook-auth";
 import { holdings as baseHoldings } from "@/data/holdings";
 
 export const Route = createFileRoute("/api/public/hooks/refresh-quotes")({
   server: {
     handlers: {
+      // Anything but POST: 405, not the HTML app shell.
+      ANY: () => methodNotAllowed(),
       POST: async ({ request }) => {
         // Auth gate: a dedicated server-only secret (NOT the Supabase publishable
         // key, which is shipped to the browser and therefore public). The caller
         // (pg_cron) must send this exact value in the `x-refresh-secret` header.
-        const expectedSecret = process.env.REFRESH_HOOK_SECRET?.trim();
-        const provided = request.headers.get("x-refresh-secret")?.trim();
-        if (!expectedSecret || !provided || provided !== expectedSecret) {
-          return new Response(JSON.stringify({ ok: false, error: "Unauthorized" }), {
-            status: 401,
-            headers: { "Content-Type": "application/json" },
-          });
-        }
+        if (!(await hookSecretMatches(request))) return unauthorized();
         const apiKey = process.env.POLYGON_API_KEY?.trim();
         if (!apiKey) {
           return new Response(

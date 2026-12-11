@@ -4,7 +4,7 @@ import { ArrowUpRight, Download, ExternalLink, Rss, Search } from "lucide-react"
 import { socialMeta, canonical, breadcrumbLd, OG_RESEARCH, PAGE_META, jsonLd } from "@/lib/seo";
 import { getPublications, type PublicationRow } from "@/lib/publications.functions";
 import { findMemberBySlug, memberSlug } from "@/data/team";
-import { SERIES_LABEL } from "@/lib/publication-series";
+import { SERIES_LABEL, formatLabel } from "@/lib/publication-series";
 
 const SUBSTACK_URL = "https://purduesmif.substack.com";
 
@@ -20,14 +20,15 @@ type SortKey = "newest" | "oldest" | "title";
 const SERIES: {
   value: Category;
   label: string;
-  cadence: string;
+  /** How often the series publishes. Omitted where the record doesn't support a claim. */
+  cadence?: string;
   byline: string;
   description: string;
 }[] = [
   {
     value: "macro",
     label: SERIES_LABEL.macro,
-    cadence: "Biweekly",
+    // No cadence: the series was billed "Biweekly" while issues ran weeks apart.
     byline: "Fixed Income & Macro team",
     description:
       "Rates, inflation, the Fed, and cross-asset moves, with a dated call on each and what would prove us wrong.",
@@ -117,11 +118,11 @@ export const Route = createFileRoute("/research")({
               position: i + 1,
               item: {
                 "@type": "Report",
-                "@id": `${url}#pub-${p.id}`,
+                "@id": `${canonical(`/research/${p.slug}`)}#report`,
                 name: p.title,
                 ...(p.description && { description: p.description }),
                 datePublished: p.created_at,
-                url: p.url,
+                url: canonical(`/research/${p.slug}`),
                 ...(p.mime_type && { encodingFormat: p.mime_type }),
                 genre: SERIES_BY_VALUE[p.category]?.label ?? "Report",
                 ...(p.ticker && { about: { "@type": "Corporation", tickerSymbol: p.ticker } }),
@@ -151,7 +152,7 @@ export const Route = createFileRoute("/research")({
         ...socialMeta({
           title: "Research | Purdue SMIF",
           description:
-            "Read SMIF's biweekly Macro Brief, stock pitch decks, equity research, and reports.",
+            "Read SMIF's Macro Brief, stock pitch decks, equity research, and reports.",
           url,
           image: OG_RESEARCH,
         }),
@@ -170,19 +171,6 @@ const fmtDate = (iso: string, opts: Intl.DateTimeFormatOptions) =>
 const longDate = (iso: string) => fmtDate(iso, { month: "long", day: "numeric", year: "numeric" });
 const shortDate = (iso: string) => fmtDate(iso, { month: "short", day: "numeric" });
 const yearOf = (iso: string) => new Date(iso).getUTCFullYear();
-
-function formatBytes(bytes: number | null) {
-  if (!bytes) return "";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function formatLabel(pub: PublicationRow) {
-  const ext = pub.file_name.split(".").pop()?.toUpperCase();
-  const size = formatBytes(pub.file_size);
-  return [ext, size].filter(Boolean).join(" · ");
-}
 
 const byNewest = (a: PublicationRow, b: PublicationRow) =>
   +new Date(b.created_at) - +new Date(a.created_at);
@@ -245,13 +233,17 @@ function Research() {
       {/* ── Masthead ─────────────────────────────────────────────── */}
       <section className="border-b border-border bg-secondary/40">
         <div className="container-prose py-20 md:py-24">
-          <span className="text-xs font-semibold uppercase tracking-[0.3em] text-gold-deep">
-            Research
-          </span>
-          <div className="mt-4 grid gap-10 md:grid-cols-[1fr_auto] md:items-end">
+          <div className="grid gap-10 md:grid-cols-[1fr_auto] md:items-end">
             <div>
-              <h1 className="font-display text-5xl font-bold md:text-6xl max-w-3xl">
-                What the fund is thinking.
+              {/* The eyebrow sits inside the h1 so the heading names the page's
+                  subject for search; the display line stays the headline. */}
+              <h1 className="max-w-3xl">
+                <span className="block font-body text-xs font-semibold uppercase tracking-[0.3em] text-gold-deep">
+                  Purdue SMIF research
+                </span>
+                <span className="mt-4 block font-display text-5xl font-bold md:text-6xl">
+                  What the fund is thinking.
+                </span>
               </h1>
               <p className="mt-6 max-w-2xl text-lg text-muted-foreground">
                 Macro views, single-name research, and our letters to stakeholders, written by SMIF

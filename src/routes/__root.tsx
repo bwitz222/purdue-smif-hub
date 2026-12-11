@@ -10,8 +10,16 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import { AnimatePresence, LazyMotion, m, useReducedMotion } from "framer-motion";
+
+const loadMotionFeatures = () => import("@/lib/motion-features").then((mod) => mod.default);
 import appCss from "../styles.css?url";
+// The two faces every page paints above the fold: body copy and the hero
+// heading. Preloaded so they arrive with the stylesheet instead of after it.
+// Same files the @font-face rules in styles.css point at, so the browser reuses
+// the preloaded response.
+import plexSans400 from "@fontsource/ibm-plex-sans/files/ibm-plex-sans-latin-400-normal.woff2?url";
+import cormorant700 from "@fontsource/cormorant-garamond/files/cormorant-garamond-latin-700-normal.woff2?url";
 import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import smifLogo from "@/assets/smif-logo-mark-128.webp";
@@ -35,7 +43,13 @@ function NotFoundComponent() {
             className="h-full w-full object-contain"
           />
         </span>
-        <div className="font-display text-[8rem] font-bold text-gold/20 leading-none select-none">
+        {/* Decorative: the heading below says "Page not found", so it is hidden
+            from assistive tech. Gold at 50% on ink is 3.25:1, which clears the
+            3:1 large-text minimum (it was 20%, 1.44:1). */}
+        <div
+          aria-hidden="true"
+          className="font-display text-[8rem] font-bold text-gold/50 leading-none select-none"
+        >
           404
         </div>
         <h1 className="font-display text-3xl font-bold text-background mt-4">Page not found</h1>
@@ -158,26 +172,27 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         { name: "theme-color", content: "#0A0A0A" },
         { property: "og:site_name", content: "Purdue SMIF" },
         { property: "og:locale", content: "en_US" },
-        { name: "twitter:site", content: "@PurdueSMIF" },
       ],
       links: [
         { rel: "stylesheet", href: appCss },
         { rel: "icon", href: "/favicon.ico" },
         { rel: "apple-touch-icon", href: "/apple-touch-icon.png" },
         { rel: "manifest", href: "/site.webmanifest" },
-        { rel: "preconnect", href: "https://fonts.googleapis.com" },
-        { rel: "preconnect", href: "https://fonts.gstatic.com", crossOrigin: "anonymous" },
+        {
+          rel: "preload",
+          href: plexSans400,
+          as: "font",
+          type: "font/woff2",
+          crossOrigin: "anonymous",
+        },
+        {
+          rel: "preload",
+          href: cormorant700,
+          as: "font",
+          type: "font/woff2",
+          crossOrigin: "anonymous",
+        },
         { rel: "dns-prefetch", href: "https://mxjrtmratusuxhpxtwmg.supabase.co" },
-        // Body font: must render fast
-        {
-          rel: "stylesheet",
-          href: "https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500&display=swap",
-        },
-        // Display + mono: decorative, can wait for the real face
-        {
-          rel: "stylesheet",
-          href: "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@600;700&family=IBM+Plex+Mono:wght@400&display=optional",
-        },
       ],
       scripts: [
         // Vercel Web Analytics + Speed Insights.
@@ -234,6 +249,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
                 parentOrganization: {
                   "@type": "CollegeOrUniversity",
                   name: "Daniels School of Business, Purdue University",
+                  url: "https://business.purdue.edu",
                 },
                 // Topical grounding: tells a knowledge graph what this entity is
                 // *about*, not just what it's called. Without it the org resolves
@@ -312,7 +328,7 @@ function RouteTransition({ children }: { children: React.ReactNode }) {
   if (reduce) return <>{children}</>;
   return (
     <AnimatePresence mode="wait" initial={false}>
-      <motion.div
+      <m.div
         key={location.pathname}
         initial={{ opacity: 0, y: 6 }}
         animate={{ opacity: 1, y: 0 }}
@@ -320,7 +336,7 @@ function RouteTransition({ children }: { children: React.ReactNode }) {
         transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
       >
         {children}
-      </motion.div>
+      </m.div>
     </AnimatePresence>
   );
 }
@@ -329,31 +345,41 @@ function RootComponent() {
   const { queryClient } = Route.useRouteContext();
   return (
     <QueryClientProvider client={queryClient}>
-      <a
-        href="#main-content"
-        className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:bg-gold focus:text-ink focus:px-4 focus:py-2 focus:text-sm focus:font-semibold"
-      >
-        Skip to main content
-      </a>
-      <div className="flex min-h-screen flex-col">
-        <SiteHeader />
-        {/* tabIndex={-1} is what makes the skip link above actually work.
+      {/* LazyMotion: components use the slim `m` element instead of `motion`,
+          and the DOM feature set loads as its own chunk after first paint, so
+          the animation engine is no longer in the main bundle. Not strict, so a
+          stray `motion.*` elsewhere still works (it just carries its own
+          features). */}
+      <LazyMotion features={loadMotionFeatures}>
+        <a
+          href="#main-content"
+          className="sr-only focus:not-sr-only focus:fixed focus:top-3 focus:left-3 focus:z-[100] focus:bg-gold focus:text-ink focus:px-4 focus:py-2 focus:text-sm focus:font-semibold"
+        >
+          Skip to main content
+        </a>
+        <div className="flex min-h-screen flex-col">
+          <SiteHeader />
+          {/* tabIndex={-1} is what makes the skip link above actually work.
             Browsers only move focus to a fragment target when that target is
             focusable, and <main> is not by default — so activating "Skip to
             main content" shifted the sequential-focus start point in some
             browsers and did nothing observable in others. This adds no tab
             stop; it only makes the element programmatically focusable. */}
-        <main id="main-content" tabIndex={-1} className="flex-1 section-anchor focus:outline-none">
-          <RouteTransition>
-            <Outlet />
-          </RouteTransition>
-        </main>
-        {/* Footer spacing lives on the layout, not on SiteFooter — keeps short pages
-            from carrying an enormous gap when they don't need one. */}
-        <div className="mt-24">
+          {/* page-end: 6rem of breathing room above the footer, dropped when the
+            page already ends on a dark section, so dark meets dark with no cream
+            band between them (styles.css). */}
+          <main
+            id="main-content"
+            tabIndex={-1}
+            className="page-end flex-1 section-anchor focus:outline-none"
+          >
+            <RouteTransition>
+              <Outlet />
+            </RouteTransition>
+          </main>
           <SiteFooter />
         </div>
-      </div>
+      </LazyMotion>
     </QueryClientProvider>
   );
 }

@@ -34,6 +34,12 @@ describe("isEmittableEvent", () => {
   it("is not fooled by words that merely contain the letters", () => {
     expect(isEmittableEvent({ ...ok, location: "Tbdell Hall" })).toBe(true);
   });
+  it("rejects an event that has already ended when timing is given", () => {
+    const endMs = Date.parse("2026-08-26T00:30:00Z");
+    expect(isEmittableEvent(ok, { endMs, nowMs: endMs - 1 })).toBe(true);
+    expect(isEmittableEvent(ok, { endMs, nowMs: endMs })).toBe(false);
+    expect(isEmittableEvent(ok, { endMs, nowMs: Date.parse("2026-12-11T18:00:00Z") })).toBe(false);
+  });
 });
 
 describe("memberDescription", () => {

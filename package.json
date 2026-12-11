@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite dev",
-    "build": "vite build",
+    "build": "vite build && node scripts/patch-vercel-config.mjs",
     "build:dev": "vite build --mode development",
     "preview": "vite preview",
     "lint": "eslint .",
@@ -14,7 +14,8 @@
     "test:watch": "vitest",
     "test:e2e": "node tests/e2e/run.mjs",
     "check:splits": "node scripts/check-splits.mjs",
-    "publish:research": "node scripts/publish.mjs"
+    "publish:research": "node scripts/publish.mjs",
+    "check:assets": "node scripts/check-assets.mjs"
   },
   "dependencies": {
     "@fontsource/cormorant-garamond": "^5.3.1",

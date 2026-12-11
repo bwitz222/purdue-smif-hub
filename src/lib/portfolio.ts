@@ -165,6 +165,36 @@ export const TEAM_INDUSTRIES: Record<string, string[]> = {
   Communications: ["Communication Services"],
 };
 
+// Display names. The industry keys used throughout (holdings data, the ETF
+// weights table, TEAM_INDUSTRIES, ?sector= links) are the data feed's
+// Morningstar-style labels and stay as they are, because stored rows are keyed by
+// them. What a visitor reads is the GICS sector name (house style B8), so a row
+// no longer says "Consumer Cyclical" next to a "Consumer Discretionary team".
+const GICS_SECTOR_NAME: Record<string, string> = {
+  Technology: "Information Technology",
+  Healthcare: "Health Care",
+  "Consumer Cyclical": "Consumer Discretionary",
+  "Consumer Defensive": "Consumer Staples",
+};
+
+/** GICS sector name for an industry key ("Consumer Cyclical" -> "Consumer Discretionary"). */
+export function industryLabel(industry: string): string {
+  return GICS_SECTOR_NAME[industry] ?? industry;
+}
+
+/** Every industry key a holding can carry: the team buckets plus look-through ETFs. */
+export const KNOWN_INDUSTRIES: readonly string[] = [...Object.values(TEAM_INDUSTRIES).flat(), "ETF"];
+
+/**
+ * The industry key for a ?sector= value, accepting either the key or its GICS
+ * label (case-insensitive). Undefined for anything else, so a stale or mistyped
+ * link falls back to the full book instead of an empty "No positions in X" table.
+ */
+export function industryFromParam(value: string): string | undefined {
+  const v = value.trim().toLowerCase();
+  return KNOWN_INDUSTRIES.find((k) => k.toLowerCase() === v || industryLabel(k).toLowerCase() === v);
+}
+
 // URL-safe id for a team name ("Healthcare & Utilities" -> "healthcare-utilities").
 // /sectors puts it on each card as an anchor, and /holdings links to it.
 export function teamSlug(team: string): string {

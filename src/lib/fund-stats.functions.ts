@@ -1,11 +1,15 @@
 import { createServerFn } from "@tanstack/react-start";
 import { holdings as baseHoldings } from "@/data/holdings";
 
+// Headcount and team count are not here on purpose. The fund_stats row still has
+// active_members and sector_teams columns, but they are typed in by hand and had
+// drifted ("50+" and 10 against a roster of 49 students and 8 equity sector
+// teams). Pages derive both from src/data/team.ts instead.
 export type FundStats = {
   aum_display: string;
-  active_members: string;
+  /** Computed total (holdings at the latest closes plus cash), when available. */
+  aum_value: number | null;
   founded_year: number;
-  sector_teams: number;
   cash_holdings: number;
 };
 
@@ -23,7 +27,7 @@ export const getFundStats = createServerFn({ method: "GET" }).handler(
       const [statsRes, quotesRes] = await Promise.all([
         supabaseAdmin
           .from("fund_stats")
-          .select("aum_display, active_members, founded_year, sector_teams, cash_holdings")
+          .select("aum_display, founded_year, cash_holdings")
           .eq("id", true)
           .maybeSingle(),
         supabaseAdmin.from("quote_cache").select("symbol, price"),
@@ -50,16 +54,13 @@ export const getFundStats = createServerFn({ method: "GET" }).handler(
       const computedAum = invested + cash;
       // Only override the hand-entered aum_display when we have a real
       // computed total AND at least the majority of positions are priced.
-      const aumDisplay =
-        computedAum > 0 && (allPriced || quotes.size >= baseHoldings.length * 0.5)
-          ? formatAumK(computedAum)
-          : data.aum_display;
+      const useComputed =
+        computedAum > 0 && (allPriced || quotes.size >= baseHoldings.length * 0.5);
 
       return {
-        aum_display: aumDisplay,
-        active_members: data.active_members,
+        aum_display: useComputed ? formatAumK(computedAum) : data.aum_display,
+        aum_value: useComputed ? computedAum : null,
         founded_year: Number(data.founded_year),
-        sector_teams: Number(data.sector_teams),
         cash_holdings: cash,
       };
     } catch (e) {

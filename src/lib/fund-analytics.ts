@@ -50,12 +50,21 @@ export type WindowStats = {
   max_drawdown_pct: number;
   /** Annualized SPY total return over the same months, for the spread. */
   bench_annualized_pct: number;
+  /** Rows in the window (months with a statement, bridge months included). */
   months: number;
+  /** Calendar months the window spans, first to last inclusive. */
+  calendar_months: number;
+  /** Months with a measured return: the annualization basis. */
+  measured_months: number;
+  /** Calendar months inside the window with no statement at all (YYYY-MM-01). */
+  missing_months: string[];
+  /** Custodian-transition months bridged at 0% (YYYY-MM-01). */
+  bridge_months: string[];
 };
 
 export type PerfWindow = "5y" | "inception";
 
-/** Trailing months per window. null = the whole series. */
+/** Trailing calendar months per window. null = the whole series. */
 export const WINDOW_MONTHS: Record<PerfWindow, number | null> = {
   "5y": 60,
   inception: null,
@@ -89,6 +98,55 @@ const cov = (a: number[], b: number[]) => {
 };
 
 const SQRT12 = Math.sqrt(12);
+
+// ── calendar helpers ─────────────────────────────────────────────────────────
+// Months are "YYYY-MM-DD" strings for the first of the month. Arithmetic is on
+// a year*12+month index, so no Date objects and no time-zone drift.
+
+const monthIndex = (iso: string) => {
+  const [y, m] = iso.split("-").map(Number);
+  return y * 12 + (m - 1);
+};
+
+const monthFromIndex = (i: number) =>
+  `${Math.floor(i / 12)}-${String((i % 12) + 1).padStart(2, "0")}-01`;
+
+/** The month `n` months after `iso` (negative goes back). */
+export function addMonths(iso: string, n: number): string {
+  return monthFromIndex(monthIndex(iso) + n);
+}
+
+/** Calendar months from `a` to `b`, both inclusive. */
+export function calendarMonthsBetween(a: string, b: string): number {
+  return monthIndex(b) - monthIndex(a) + 1;
+}
+
+/** Calendar months between the first and last point that have no row. */
+export function missingMonths(series: MonthlyPoint[]): string[] {
+  if (series.length === 0) return [];
+  const have = new Set(series.map((p) => monthIndex(p.month)));
+  const out: string[] = [];
+  const end = monthIndex(series[series.length - 1].month);
+  for (let i = monthIndex(series[0].month); i <= end; i++) {
+    if (!have.has(i)) out.push(monthFromIndex(i));
+  }
+  return out;
+}
+
+/**
+ * Group months into consecutive runs, e.g. Dec, Jan, Feb, Apr ->
+ * [[Dec, Feb], [Apr, Apr]]. Used to word the disclosure as ranges.
+ */
+export function monthRuns(months: string[]): Array<[string, string]> {
+  const sorted = [...months].sort();
+  const runs: Array<[string, string]> = [];
+  for (const m of sorted) {
+    const last = runs[runs.length - 1];
+    if (last && monthIndex(m) === monthIndex(last[1]) + 1) last[1] = m;
+    else runs.push([m, m]);
+  }
+  return runs;
+}
 
 /**
  * Re-base a slice so growth starts at 1.00 on its first month and the drawdown
@@ -136,9 +194,13 @@ export function rebaseSeries(full: MonthlyPoint[], startIdx: number): MonthlyPoi
  */
 export function computeAnalytics(series: MonthlyPoint[]): PerfAnalytics {
   const last = series[series.length - 1];
-  const totalYears = series.length / 12;
-
   const real = series.filter((p) => !p.is_transition);
+  // Annualize over the months that have a measured return. A bridge month
+  // carries an artificial 0%, and a month with no statement is not in the
+  // series at all; neither contributes to growth, so neither should count as
+  // elapsed time, or the annualized figure is diluted by months nobody measured.
+  const totalYears = real.length / 12;
+
   const rs = real.map((p) => p.smif_return_pct);
   const nObs = rs.length;
 
@@ -194,12 +256,33 @@ export function computeWindowStats(
   months: number | null,
 ): WindowStats | null {
   if (full.length === 0) return null;
-  if (months !== null && full.length < months) return null;
 
-  const startIdx = months === null ? 0 : full.length - months;
+  // The window is the last `months` CALENDAR months ending at the latest month,
+  // not the last `months` rows. Counting rows across a gap in the statements
+  // reaches back further than the label says: with three months missing, "the
+  // last 60 rows" covered 63 calendar months.
+  let startIdx = 0;
+  if (months !== null) {
+    const lastMonth = full[full.length - 1].month;
+    const windowStart = addMonths(lastMonth, -(months - 1));
+    // History must reach back to the window's first month to support the label.
+    if (monthIndex(full[0].month) > monthIndex(windowStart)) return null;
+    startIdx = full.findIndex((p) => monthIndex(p.month) >= monthIndex(windowStart));
+    if (startIdx < 0) return null;
+  }
+
   const series = rebaseSeries(full, startIdx);
   const last = series[series.length - 1];
-  const totalYears = series.length / 12;
+  const measured = series.filter((p) => !p.is_transition).length;
+  const totalYears = measured / 12;
+  const windowFirst =
+    months === null ? series[0].month : addMonths(last.month, -(months - 1));
+  const missing = missingMonths(series);
+  // A window opening on a missing month: the gap before the first row is
+  // inside the window too, so it belongs in the disclosure.
+  for (let i = monthIndex(windowFirst); i < monthIndex(series[0].month); i++) {
+    missing.unshift(monthFromIndex(i));
+  }
 
   return {
     series,
@@ -208,5 +291,9 @@ export function computeWindowStats(
     bench_annualized_pct:
       totalYears > 0 ? (Math.pow(last.bench_growth, 1 / totalYears) - 1) * 100 : 0,
     months: series.length,
+    calendar_months: calendarMonthsBetween(windowFirst, last.month),
+    measured_months: measured,
+    missing_months: missing.sort(),
+    bridge_months: series.filter((p) => p.is_transition).map((p) => p.month),
   };
 }

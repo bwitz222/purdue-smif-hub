@@ -10,9 +10,10 @@ export function SiteFooter() {
         <div className="md:col-span-2">
           <div className="flex items-center gap-3">
             <span className="grid h-11 w-11 place-items-center bg-background p-1.5">
+              {/* Decorative: the "Purdue SMIF" heading beside it names it. */}
               <img
                 src={smifLogo}
-                alt="Purdue SMIF"
+                alt=""
                 width={44}
                 height={44}
                 loading="lazy"
@@ -121,11 +122,11 @@ export function SiteFooter() {
       </div>
       <div className="border-t border-background/10">
         <div className="container-prose py-5 flex items-center gap-4">
-          <span className="text-[10px] font-mono uppercase tracking-[0.32em] text-on-dark-muted whitespace-nowrap">
+          <span className="text-[11px] font-mono uppercase tracking-[0.32em] text-on-dark-muted whitespace-nowrap">
             Est. 1995
           </span>
           <span className="flex-1 h-px bg-gradient-gold opacity-50" aria-hidden="true" />
-          <span className="text-[10px] font-mono uppercase tracking-[0.32em] text-on-dark-muted whitespace-nowrap">
+          <span className="text-[11px] font-mono uppercase tracking-[0.32em] text-on-dark-muted whitespace-nowrap">
             Present
           </span>
         </div>

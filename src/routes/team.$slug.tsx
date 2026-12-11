@@ -74,6 +74,7 @@ export const Route = createFileRoute("/team/$slug")({
               "@type": "Person",
               "@id": `${url}#person`,
               name: m.name,
+              url,
               jobTitle: m.role,
               description: m.bio || undefined,
               image,
@@ -243,7 +244,7 @@ function MemberProfile() {
                     params={{ slug: t.slug }}
                     className="group flex flex-col gap-1 p-5 transition-colors duration-200 hover:bg-secondary/50"
                   >
-                    <span className="text-[10px] font-semibold uppercase tracking-[0.18em] text-gold-deep">
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gold-deep">
                       {t.member.role}
                     </span>
                     <span className="font-display text-lg font-bold leading-tight">

@@ -42,7 +42,7 @@ export function OnThisPage({
       <div className="container-prose flex flex-col gap-3 py-5 md:flex-row md:items-center md:gap-6">
         <span
           aria-hidden="true"
-          className="shrink-0 text-[10px] font-semibold uppercase tracking-[0.28em] text-muted-foreground"
+          className="shrink-0 text-[11px] font-semibold uppercase tracking-[0.28em] text-muted-foreground"
         >
           On this page
         </span>

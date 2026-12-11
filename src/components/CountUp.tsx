@@ -1,5 +1,50 @@
 import { useEffect, useRef, useState } from "react";
-import { useInView, useMotionValue, animate } from "framer-motion";
+
+/**
+ * cubic-bezier(0.22, 1, 0.36, 1), the site's easing curve, solved for y at a
+ * given x by Newton's method. Written out so this component does not pull the
+ * animation library's engine into the main bundle for one tween.
+ */
+function easeOutCurve(t: number): number {
+  const [x1, y1, x2, y2] = [0.22, 1, 0.36, 1];
+  const bez = (u: number, a: number, b: number) =>
+    3 * (1 - u) * (1 - u) * u * a + 3 * (1 - u) * u * u * b + u * u * u;
+  const dBez = (u: number, a: number, b: number) =>
+    3 * (1 - u) * (1 - u) * a + 6 * (1 - u) * u * (b - a) + 3 * u * u * (1 - b);
+  let u = t;
+  for (let i = 0; i < 8; i++) {
+    const d = dBez(u, x1, x2);
+    if (Math.abs(d) < 1e-6) break;
+    u -= (bez(u, x1, x2) - t) / d;
+    u = Math.min(1, Math.max(0, u));
+  }
+  return bez(u, y1, y2);
+}
+
+/** True once the element has scrolled within 10% of the viewport. */
+function useInViewOnce(ref: React.RefObject<HTMLElement | null>): boolean {
+  const [inView, setInView] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || inView) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setInView(true);
+      return;
+    }
+    const io = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((e) => e.isIntersecting)) {
+          setInView(true);
+          io.disconnect();
+        }
+      },
+      { rootMargin: "-10% 0px" },
+    );
+    io.observe(el);
+    return () => io.disconnect();
+  }, [ref, inView]);
+  return inView;
+}
 
 interface CountUpProps {
   to: number;
@@ -37,8 +82,9 @@ export function CountUp({
   className,
 }: CountUpProps) {
   const ref = useRef<HTMLSpanElement>(null);
-  const inView = useInView(ref, { once: true, margin: "-10% 0px" });
-  const mv = useMotionValue(to);
+  const inView = useInViewOnce(ref);
+  // Latest displayed value, read when a new `to` arrives mid-animation.
+  const currentRef = useRef(to);
   // First render (server + client hydration) always shows the final value.
   const [display, setDisplay] = useState(to);
   const startedRef = useRef(false);
@@ -53,6 +99,7 @@ export function CountUp({
     // (e.g. a live-quote refresh changing a KPI) in sync instead of leaving the
     // first-paint number frozen on screen.
     if (!inView || reduce) {
+      currentRef.current = to;
       setDisplay(to);
       return;
     }
@@ -61,26 +108,23 @@ export function CountUp({
     // final value; only then do we jump back to the start and animate up.
     // First time in view we count up from `from`; on subsequent `to` changes
     // we animate from the current value so the headline tracks the new data.
-    const start = startedRef.current ? mv.get() : from;
+    const start = startedRef.current ? currentRef.current : from;
     startedRef.current = true;
 
-    let stop: (() => void) | undefined;
-    const raf = requestAnimationFrame(() => {
-      mv.set(start);
-      setDisplay(start);
-      const controls = animate(mv, to, {
-        duration,
-        ease: [0.22, 1, 0.36, 1],
-        onUpdate: (v) => setDisplay(v),
-      });
-      stop = () => controls.stop();
-    });
-
-    return () => {
-      cancelAnimationFrame(raf);
-      stop?.();
+    let raf = 0;
+    let t0: number | null = null;
+    const step = (now: number) => {
+      if (t0 === null) t0 = now;
+      const p = Math.min(1, (now - t0) / (duration * 1000));
+      const v = p >= 1 ? to : start + (to - start) * easeOutCurve(p);
+      currentRef.current = v;
+      setDisplay(v);
+      if (p < 1) raf = requestAnimationFrame(step);
     };
-  }, [inView, to, from, duration, mv]);
+    raf = requestAnimationFrame(step);
+
+    return () => cancelAnimationFrame(raf);
+  }, [inView, to, from, duration]);
 
   const formatted = format
     ? format(display)

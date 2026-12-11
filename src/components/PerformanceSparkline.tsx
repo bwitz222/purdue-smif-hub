@@ -1,6 +1,9 @@
 // Understated growth-of-$1 sparkline for the homepage performance band.
 // SSR-safe (no window access), self-fetching via useQuery, and hides itself
 // gracefully when the fund-monthly-history fetch fails or returns nothing.
+// The line is Aged Gold (--gold-deep), not Purdue Gold: the band behind it is
+// Off White, where Purdue Gold is about 1.8:1 and fails the 3:1 minimum for a
+// graphical object (WCAG 1.4.11, house style A4).
 import { useQuery } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
 import { getFundMonthlyHistory } from "@/lib/fund-performance.functions";
@@ -52,13 +55,13 @@ export function PerformanceSparkline() {
         <polyline
           points={points}
           fill="none"
-          stroke="var(--gold)"
-          strokeWidth="1.75"
+          stroke="var(--gold-deep)"
+          strokeWidth="2"
           strokeLinecap="round"
           strokeLinejoin="round"
           vectorEffect="non-scaling-stroke"
         />
-        <circle cx={lastX} cy={lastY} r={2.75} fill="var(--gold)" />
+        <circle cx={lastX} cy={lastY} r={2.75} fill="var(--gold-deep)" />
       </svg>
       <div className="text-[11px] font-mono uppercase tracking-[0.18em] text-muted-foreground">
         $1 → ${multiple.toFixed(2)} since {formatMonth(data.inceptionMonth)}

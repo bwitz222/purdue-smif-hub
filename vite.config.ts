@@ -19,11 +19,43 @@ import { CONTENT_ROUTES } from "./src/lib/content-routes";
 // risk metrics are fetched by client queries after hydration), so it can be
 // cached at the edge and revalidated in the background. Pages built on live data
 // get the shorter window.
+// Content Security Policy, shipped REPORT-ONLY first: browsers log violations to
+// the console without blocking anything. Enforce it (rename the header to
+// content-security-policy) once a few deploys show no violations. Built from what
+// the site actually loads:
+// - scripts: own bundles; Vercel Analytics and Speed Insights under /_vercel/;
+//   Cloudflare's email-decode and challenge scripts under /cdn-cgi/ (same
+//   origin); the Cloudflare Web Analytics beacon; Turnstile on /contact. Inline
+//   scripts are TanStack's hydration bootstrap and the JSON-LD blocks, hence
+//   'unsafe-inline'. Follow-up: per-request nonces so it can be dropped.
+// - styles: own stylesheet plus React style attributes. Fonts are self-hosted.
+// - images: own files and data: URIs, plus the Supabase storage host.
+const SUPABASE_ORIGIN = "https://mxjrtmratusuxhpxtwmg.supabase.co";
+const CSP = [
+  "default-src 'self'",
+  "script-src 'self' 'unsafe-inline' https://static.cloudflareinsights.com https://challenges.cloudflare.com",
+  "style-src 'self' 'unsafe-inline'",
+  "font-src 'self' data:",
+  `img-src 'self' data: blob: ${SUPABASE_ORIGIN}`,
+  `connect-src 'self' https://cloudflareinsights.com ${SUPABASE_ORIGIN}`,
+  "frame-src https://challenges.cloudflare.com",
+  "manifest-src 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  "frame-ancestors 'self'",
+].join("; ");
+
 const SECURITY_HEADERS = {
   "x-content-type-options": "nosniff",
   "referrer-policy": "strict-origin-when-cross-origin",
   "permissions-policy": "camera=(), microphone=(), geolocation=()",
   "x-frame-options": "SAMEORIGIN",
+  // includeSubDomains + preload: every purduesmif.org host must serve HTTPS.
+  // Submitting to hstspreload.org is a separate, manual step (see README).
+  "strict-transport-security": "max-age=63072000; includeSubDomains; preload",
+  "cross-origin-opener-policy": "same-origin",
+  "content-security-policy-report-only": CSP,
 };
 const cache = (sMaxAge: number, swr: number) => ({
   "cache-control": `public, s-maxage=${sMaxAge}, stale-while-revalidate=${swr}`,

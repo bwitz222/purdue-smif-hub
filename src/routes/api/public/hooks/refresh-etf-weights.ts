@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { hookSecretMatches, methodNotAllowed, unauthorized } from "@/lib/hook-auth";
 import { parseSsgaSectorBreakdown } from "@/lib/etf-sectors";
 
 // Scrapes State Street's SPY fund page for the published "Fund Sector
@@ -29,12 +30,10 @@ function json(body: unknown, status = 200): Response {
 export const Route = createFileRoute("/api/public/hooks/refresh-etf-weights")({
   server: {
     handlers: {
+      // Anything but POST: 405, not the HTML app shell.
+      ANY: () => methodNotAllowed(),
       POST: async ({ request }) => {
-        const expectedSecret = process.env.REFRESH_HOOK_SECRET?.trim();
-        const provided = request.headers.get("x-refresh-secret")?.trim();
-        if (!expectedSecret || !provided || provided !== expectedSecret) {
-          return json({ ok: false, error: "Unauthorized" }, 401);
-        }
+        if (!(await hookSecretMatches(request))) return unauthorized();
 
         const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
         const results: Array<Record<string, unknown>> = [];
