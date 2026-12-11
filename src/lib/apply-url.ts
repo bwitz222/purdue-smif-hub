@@ -24,6 +24,7 @@ export type ApplyPlacement =
   | "mobile-menu"
   | "home-hero"
   | "home-cta"
+  | "home-pillars"
   | "about-cta"
   | "recruiting-hero"
   | "learn-cta"

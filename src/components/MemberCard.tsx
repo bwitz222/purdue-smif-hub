@@ -91,11 +91,14 @@ export function MemberCard({
             e.stopPropagation();
             handleActivate();
           }}
-          aria-label={`Preview ${m.name}'s profile`}
           aria-haspopup="dialog"
           className="block w-full cursor-pointer text-left focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-gold"
         >
           {photoBlock}
+          {/* The name comes from this text, not aria-label: for members shown as
+              initials, an aria-label that omits the visible letters fails WCAG
+              2.5.3 (label in name). The initials are aria-hidden. */}
+          <span className="sr-only">Preview {m.name}&apos;s profile</span>
         </button>
       ) : (
         photoBlock

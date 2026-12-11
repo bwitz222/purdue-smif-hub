@@ -70,7 +70,10 @@ export const Route = createFileRoute("/holdings")({
       // Search indexes). dateModified is omitted here: the trading session the
       // prices belong to is only known client-side, and a guessed date is worse
       // than none.
-      { type: "application/ld+json", children: jsonLd(holdingsDatasetLd(loaderData?.cachedQuotes?.sessionDate)) },
+      {
+        type: "application/ld+json",
+        children: jsonLd(holdingsDatasetLd(loaderData?.cachedQuotes?.sessionDate)),
+      },
       {
         type: "application/ld+json",
         children: jsonLd({

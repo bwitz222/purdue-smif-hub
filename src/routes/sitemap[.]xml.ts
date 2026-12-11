@@ -3,7 +3,6 @@ import type {} from "@tanstack/react-start";
 import { hasIndexableProfile, memberDirectory } from "@/data/team";
 import { CONTENT_ROUTES } from "@/lib/content-routes";
 import { LAST_CONTENT_UPDATE, buildSitemapXml, type SitemapEntry } from "@/lib/seo";
-import { publicationSitemapEntries } from "@/lib/publications.functions";
 
 const isoDay = (v: string | null | undefined): string | null => {
   if (!v) return null;
@@ -61,7 +60,7 @@ export const Route = createFileRoute("/sitemap.xml")({
         // dates and no publication URLs, never a failed sitemap.
         const [{ holdings, performance }, publications] = await Promise.all([
           dataDates(),
-          publicationSitemapEntries(),
+          import("@/lib/publications.server").then((m) => m.publicationSitemapEntries()),
         ]);
         const staticPaths = [
           "/",

@@ -100,8 +100,18 @@ function aumForProse(stats: FundStats): string {
  * Apply button that follows the application window. While applications are
  * closed it links to the on-site "how to join" page instead of the expired form.
  */
-function ApplyButton({ placement, className }: { placement: ApplyPlacement; className: string }) {
-  const cta = applyCta(placement, { open: "Apply to Join" });
+function ApplyButton({
+  placement,
+  className,
+  open = "Apply to Join",
+  closed,
+}: {
+  placement: ApplyPlacement;
+  className: string;
+  open?: string;
+  closed?: string;
+}) {
+  const cta = applyCta(placement, { open, closed });
   if (cta.external) {
     return (
       <a href={cta.href} target="_blank" rel="noopener noreferrer" className={className}>
@@ -433,13 +443,12 @@ function Index() {
                 of the fund
               </h2>
             </div>
-            <Link
-              to="/apply"
+            <ApplyButton
+              placement="home-pillars"
+              open="Apply to join"
+              closed="How to join"
               className="group hidden md:inline-flex items-center gap-2 text-sm font-semibold text-ink border-b-2 border-gold pb-1 hover:text-gold-deep transition-colors duration-200 cursor-pointer"
-            >
-              Apply to join
-              <ArrowRight className="h-4 w-4 arrow-slide" />
-            </Link>
+            />
           </Reveal>
           <RevealGroup className="grid md:grid-cols-3 border-t border-border" stagger={0.12}>
             {PILLARS.map(({ Icon, title, body }) => (

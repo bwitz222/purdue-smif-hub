@@ -1,8 +1,12 @@
 import { createServerFn } from "@tanstack/react-start";
-import { supabase } from "@/integrations/supabase/client";
-import { publicationSlug, slugIdPrefix } from "@/lib/publication-series";
+import { slugIdPrefix } from "@/lib/publication-series";
 
-type PublicationCategory = "macro" | "pitch" | "equity_research" | "semester" | "annual";
+// Database access lives in publications.server.ts and is imported inside the
+// handlers. A module-level helper here that touches the Supabase client is not
+// stripped from the browser build (only createServerFn handlers are), and it
+// pulled the whole supabase-js client into the main bundle on every page.
+
+export type PublicationCategory = "macro" | "pitch" | "equity_research" | "semester" | "annual";
 
 export interface PublicationRow {
   id: string;
@@ -28,30 +32,6 @@ export interface PublicationRow {
   slug: string;
 }
 
-/**
- * Every publication, newest first, or null when the table could not be read.
- * Null and an empty list mean different things to a caller: "the database is
- * unreachable" versus "nothing is published yet".
- */
-async function readPublications(): Promise<PublicationRow[] | null> {
-  try {
-    const { data, error } = await supabase
-      .from("publications")
-      .select("*")
-      .order("created_at", { ascending: false });
-    if (error) throw error;
-    const rows = (data ?? []) as Omit<PublicationRow, "url" | "slug">[];
-    return rows.map((p) => ({
-      ...p,
-      url: supabase.storage.from("publications").getPublicUrl(p.file_path).data.publicUrl,
-      slug: publicationSlug(p),
-    }));
-  } catch (err) {
-    console.error("[publications] fetch failed:", err);
-    return null;
-  }
-}
-
 export const getPublications = createServerFn({ method: "GET" }).handler(
   async (): Promise<PublicationRow[]> => {
     // Degrade, never throw. This runs in the /research route loader, so a
@@ -60,6 +40,7 @@ export const getPublications = createServerFn({ method: "GET" }).handler(
     // renders the page's own empty states, which is a far better outcome for a
     // reader (and for a crawler) than an error page when the database is
     // briefly unreachable or a key has rotated.
+    const { readPublications } = await import("@/lib/publications.server");
     return (await readPublications()) ?? [];
   },
 );
@@ -83,17 +64,9 @@ export const getPublicationBySlug = createServerFn({ method: "GET" })
   .handler(async ({ data }): Promise<PublicationLookup> => {
     const prefix = slugIdPrefix(data.slug);
     if (!prefix) return { status: "missing" };
+    const { readPublications } = await import("@/lib/publications.server");
     const rows = await readPublications();
     if (rows === null) return { status: "unavailable" };
     const pub = rows.find((p) => p.id.replace(/-/g, "").toLowerCase().startsWith(prefix));
     return pub ? { status: "found", pub } : { status: "missing" };
   });
-
-/**
- * Slugs for the sitemap. An empty list when the table is unreachable, so the
- * sitemap still renders with every other URL.
- */
-export async function publicationSitemapEntries(): Promise<{ slug: string; lastmod: string }[]> {
-  const rows = await readPublications();
-  return (rows ?? []).map((p) => ({ slug: p.slug, lastmod: p.created_at.slice(0, 10) }));
-}
