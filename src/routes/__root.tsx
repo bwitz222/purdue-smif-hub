@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { jsonLd } from "@/lib/seo";
 import {
   Outlet,
   Link,
@@ -200,7 +201,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
           : []),
         {
           type: "application/ld+json",
-          children: JSON.stringify({
+          children: jsonLd({
             "@context": "https://schema.org",
             "@graph": [
               {

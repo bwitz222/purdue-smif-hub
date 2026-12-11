@@ -17,6 +17,7 @@ import {
   ORG_ID,
   SITE_URL,
   OG_TEAM,
+  jsonLd,
 } from "@/lib/seo";
 
 /**
@@ -64,7 +65,7 @@ export const Route = createFileRoute("/team/$slug")({
       scripts: [
         {
           type: "application/ld+json",
-          children: JSON.stringify({
+          children: jsonLd({
             "@context": "https://schema.org",
             "@type": "ProfilePage",
             "@id": `${url}#profile`,
@@ -88,7 +89,7 @@ export const Route = createFileRoute("/team/$slug")({
         },
         {
           type: "application/ld+json",
-          children: JSON.stringify({
+          children: jsonLd({
             "@context": "https://schema.org",
             "@type": "BreadcrumbList",
             itemListElement: [

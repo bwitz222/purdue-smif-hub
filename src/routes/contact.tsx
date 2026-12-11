@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Mail, MapPin, Linkedin, Send } from "lucide-react";
 import { useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { socialMeta, canonical, breadcrumbLd, OG_CONTACT } from "@/lib/seo";
+import { socialMeta, canonical, breadcrumbLd, OG_CONTACT, jsonLd } from "@/lib/seo";
 import { submitInquiry } from "@/lib/contact.functions";
 import { TOPICS, validateInquiry, type InquiryErrors } from "@/lib/contact-validation";
 import { Input } from "@/components/ui/input";
@@ -39,7 +39,7 @@ export const Route = createFileRoute("/contact")({
     scripts: [
       {
         type: "application/ld+json",
-        children: JSON.stringify({
+        children: jsonLd({
           "@context": "https://schema.org",
           "@type": "ContactPage",
           "@id": `${canonical("/contact")}#contactpage`,

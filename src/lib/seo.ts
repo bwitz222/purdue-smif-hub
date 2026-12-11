@@ -78,13 +78,26 @@ export const ORG_ID = `${SITE_URL}/#organization`;
 export const LAST_CONTENT_UPDATE = "2026-11-10";
 
 /**
+ * Serialize a value for an inline <script type="application/ld+json">.
+ *
+ * TanStack renders head scripts without escaping, and JSON.stringify leaves "<"
+ * alone, so a string containing "</script>" (a publication title from the
+ * database, say) would close the tag early and let the rest run as HTML. "<"
+ * is the same character to any JSON parser, so the data is unchanged. Every
+ * JSON-LD block on the site goes through this.
+ */
+export function jsonLd(value: unknown): string {
+  return JSON.stringify(value).replace(/</g, "\\u003c");
+}
+
+/**
  * BreadcrumbList JSON-LD for a top-level subpage (Home > name).
  * Return value plugs directly into a route head()'s `scripts` array.
  */
 export function breadcrumbLd(name: string, path: string) {
   return {
     type: "application/ld+json",
-    children: JSON.stringify({
+    children: jsonLd({
       "@context": "https://schema.org",
       "@type": "BreadcrumbList",
       itemListElement: [

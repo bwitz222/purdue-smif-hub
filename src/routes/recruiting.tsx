@@ -3,7 +3,14 @@ import { ArrowRight, Calendar, CalendarPlus, MapPin, Clock, Download } from "luc
 import { useEffect, useState } from "react";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
 import { jumpToSection } from "@/lib/jump-to";
-import { socialMeta, canonical, breadcrumbLd, OG_RECRUITING, isEmittableEvent } from "@/lib/seo";
+import {
+  socialMeta,
+  canonical,
+  breadcrumbLd,
+  OG_RECRUITING,
+  isEmittableEvent,
+  jsonLd,
+} from "@/lib/seo";
 import { Reveal, RevealGroup, RevealItem } from "@/components/Reveal";
 import { OnThisPage, type PageSection } from "@/components/OnThisPage";
 import { BEHAVIORAL_CARDS, DAY_OF, TECHNICAL_CARDS, type PrepCardData } from "@/data/prep-guide";
@@ -412,7 +419,7 @@ export const Route = createFileRoute("/recruiting")({
         ? [
             {
               type: "application/ld+json",
-              children: JSON.stringify(
+              children: jsonLd(
                 CALENDAR.filter(isEmittableEvent).map((e) => {
                   const times = parseEventTimes(e.time);
                   return {

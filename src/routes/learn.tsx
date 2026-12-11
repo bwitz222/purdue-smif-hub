@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ExternalLink, Download } from "lucide-react";
-import { socialMeta, canonical, breadcrumbLd, OG_LEARN, PAGE_META } from "@/lib/seo";
+import { socialMeta, canonical, breadcrumbLd, OG_LEARN, PAGE_META, jsonLd } from "@/lib/seo";
 import { GLOSSARY, termSlug } from "@/data/glossary";
 import { Reveal, RevealGroup, RevealItem } from "@/components/Reveal";
 import { OnThisPage, type PageSection } from "@/components/OnThisPage";
@@ -76,7 +76,7 @@ export const Route = createFileRoute("/learn")({
       // definitions are the page. This page links there.
       {
         type: "application/ld+json",
-        children: JSON.stringify({
+        children: jsonLd({
           "@context": "https://schema.org",
           "@type": "Course",
           "@id": `${canonical("/learn")}#course`,

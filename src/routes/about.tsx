@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
-import { socialMeta, canonical, breadcrumbLd, OG_ABOUT } from "@/lib/seo";
+import { socialMeta, canonical, breadcrumbLd, OG_ABOUT, jsonLd } from "@/lib/seo";
 import { applyUrl } from "@/lib/apply-url";
 import { PLACEMENT_FIRMS, PROCESS, IPS } from "@/data/fund-facts";
 import { Reveal, RevealGroup, RevealItem } from "@/components/Reveal";
@@ -40,7 +40,7 @@ export const Route = createFileRoute("/about")({
     scripts: [
       {
         type: "application/ld+json",
-        children: JSON.stringify({
+        children: jsonLd({
           "@context": "https://schema.org",
           "@type": "AboutPage",
           name: "About | Purdue SMIF",
@@ -50,7 +50,7 @@ export const Route = createFileRoute("/about")({
       },
       {
         type: "application/ld+json",
-        children: JSON.stringify({
+        children: jsonLd({
           "@context": "https://schema.org",
           "@type": "FAQPage",
           "@id": "https://www.purduesmif.org/about#faq",

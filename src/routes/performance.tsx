@@ -29,6 +29,7 @@ import {
   breadcrumbLd,
   performanceDatasetLd,
   OG_PERFORMANCE,
+  jsonLd,
 } from "@/lib/seo";
 import { Reveal } from "@/components/Reveal";
 import {
@@ -75,7 +76,7 @@ export const Route = createFileRoute("/performance")({
         ? [
             {
               type: "application/ld+json",
-              children: JSON.stringify(performanceDatasetLd()),
+              children: jsonLd(performanceDatasetLd()),
             },
           ]
         : []),

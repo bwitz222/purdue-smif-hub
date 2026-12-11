@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { useLiveBook } from "@/lib/use-live-book";
 import { asOfText } from "@/lib/market-calendar";
-import { socialMeta, canonical, breadcrumbLd, OG_SECTORS } from "@/lib/seo";
+import { socialMeta, canonical, breadcrumbLd, OG_SECTORS, jsonLd } from "@/lib/seo";
 import { Reveal, RevealGroup, RevealItem } from "@/components/Reveal";
 import { teamAllocations, teamSlug, type TeamAllocation } from "@/lib/portfolio";
 import { sectorTeams, fixedIncomeMacro, portfolioManagers, LEAD_ROLE } from "@/data/team";
@@ -113,7 +113,7 @@ export const Route = createFileRoute("/sectors")({
     scripts: [
       {
         type: "application/ld+json",
-        children: JSON.stringify({
+        children: jsonLd({
           "@context": "https://schema.org",
           "@type": "ItemList",
           name: "Purdue SMIF Coverage Teams",

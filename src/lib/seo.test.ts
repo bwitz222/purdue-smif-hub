@@ -113,3 +113,12 @@ describe("socialMeta shape", () => {
     expect(metaValue(meta, "og:url")).toBe("https://www.purduesmif.org/team");
   });
 });
+
+describe("jsonLd", () => {
+  it("escapes < so a value cannot close the script tag", async () => {
+    const { jsonLd } = await import("./seo");
+    const out = jsonLd({ name: "Evil </script><script>alert(1)</script>" });
+    expect(out).not.toContain("<");
+    expect(JSON.parse(out)).toEqual({ name: "Evil </script><script>alert(1)</script>" });
+  });
+});

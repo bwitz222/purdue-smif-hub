@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { socialMeta, canonical, OG_LEARN } from "@/lib/seo";
+import { socialMeta, canonical, OG_LEARN, jsonLd } from "@/lib/seo";
 import { articleLd, breadcrumbTrailLd } from "@/lib/content-ld";
 import { contentRoute } from "@/lib/content-routes";
 import { GLOSSARY, termSlug } from "@/data/glossary";
@@ -38,7 +38,7 @@ export const Route = createFileRoute("/learn_/glossary")({
       // copy. Moved here from /learn, which now links to this page.
       {
         type: "application/ld+json",
-        children: JSON.stringify({
+        children: jsonLd({
           "@context": "https://schema.org",
           "@type": "DefinedTermSet",
           "@id": `${canonical(ROUTE.path)}#glossary`,

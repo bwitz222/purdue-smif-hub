@@ -1,7 +1,7 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { ArrowUpRight, Download, ExternalLink, Rss, Search } from "lucide-react";
-import { socialMeta, canonical, breadcrumbLd, OG_RESEARCH, PAGE_META } from "@/lib/seo";
+import { socialMeta, canonical, breadcrumbLd, OG_RESEARCH, PAGE_META, jsonLd } from "@/lib/seo";
 import { getPublications, type PublicationRow } from "@/lib/publications.functions";
 import { findMemberBySlug, memberSlug } from "@/data/team";
 import { SERIES_LABEL } from "@/lib/publication-series";
@@ -98,7 +98,7 @@ export const Route = createFileRoute("/research")({
     // publications table is, and grows without another code change.
     const collectionLd = {
       type: "application/ld+json",
-      children: JSON.stringify({
+      children: jsonLd({
         "@context": "https://schema.org",
         "@type": "CollectionPage",
         "@id": `${url}#library`,

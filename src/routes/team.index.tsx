@@ -15,7 +15,7 @@ import {
   facultyCount,
   totalMemberCount,
 } from "@/data/team";
-import { socialMeta, canonical, breadcrumbLd, OG_TEAM } from "@/lib/seo";
+import { socialMeta, canonical, breadcrumbLd, OG_TEAM, jsonLd } from "@/lib/seo";
 import { jumpToSection } from "@/lib/jump-to";
 
 // Built from memberDirectory, not by concatenating the groups: seven people
@@ -52,7 +52,7 @@ export const Route = createFileRoute("/team/")({
     scripts: [
       {
         type: "application/ld+json",
-        children: JSON.stringify({
+        children: jsonLd({
           "@context": "https://schema.org",
           "@type": "ItemList",
           itemListElement: allMembers.map((m, i) => ({

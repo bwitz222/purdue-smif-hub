@@ -7,6 +7,7 @@ import {
   ORG_ID,
   OG_FINANCE_CLUBS,
   PAGE_META,
+  jsonLd,
 } from "@/lib/seo";
 import { applyUrl } from "@/lib/apply-url";
 import { Reveal, RevealGroup, RevealItem } from "@/components/Reveal";
@@ -151,7 +152,7 @@ export const Route = createFileRoute("/finance-clubs-at-purdue")({
     scripts: [
       {
         type: "application/ld+json",
-        children: JSON.stringify({
+        children: jsonLd({
           "@context": "https://schema.org",
           "@type": "FAQPage",
           "@id": "https://www.purduesmif.org/finance-clubs-at-purdue#faq",
@@ -164,7 +165,7 @@ export const Route = createFileRoute("/finance-clubs-at-purdue")({
       },
       {
         type: "application/ld+json",
-        children: JSON.stringify({
+        children: jsonLd({
           "@context": "https://schema.org",
           "@type": "Article",
           "@id": "https://www.purduesmif.org/finance-clubs-at-purdue#article",

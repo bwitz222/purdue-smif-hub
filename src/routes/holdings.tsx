@@ -10,6 +10,7 @@ import {
   OG_HOLDINGS,
   PAGE_META,
   holdingsDatasetLd,
+  jsonLd,
 } from "@/lib/seo";
 import { CountUp } from "@/components/CountUp";
 import { Reveal } from "@/components/Reveal";
@@ -59,10 +60,10 @@ export const Route = createFileRoute("/holdings")({
       // Search indexes). dateModified is omitted here: the trading session the
       // prices belong to is only known client-side, and a guessed date is worse
       // than none.
-      { type: "application/ld+json", children: JSON.stringify(holdingsDatasetLd()) },
+      { type: "application/ld+json", children: jsonLd(holdingsDatasetLd()) },
       {
         type: "application/ld+json",
-        children: JSON.stringify({
+        children: jsonLd({
           "@context": "https://schema.org",
           "@type": "ItemList",
           name: "Purdue SMIF Holdings",
