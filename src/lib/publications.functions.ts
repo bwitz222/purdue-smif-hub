@@ -93,9 +93,7 @@ export const getPublicationBySlug = createServerFn({ method: "GET" })
  * Slugs for the sitemap. An empty list when the table is unreachable, so the
  * sitemap still renders with every other URL.
  */
-export async function publicationSitemapEntries(): Promise<
-  { slug: string; lastmod: string }[]
-> {
+export async function publicationSitemapEntries(): Promise<{ slug: string; lastmod: string }[]> {
   const rows = await readPublications();
   return (rows ?? []).map((p) => ({ slug: p.slug, lastmod: p.created_at.slice(0, 10) }));
 }

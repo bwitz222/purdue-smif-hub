@@ -77,7 +77,7 @@ function CountdownUnit({ value, label }: { value: number | string; label: string
       <span className="font-display text-3xl font-bold text-gold tabular-nums md:text-4xl">
         {value}
       </span>
-      <span className="mt-1 text-[10px] font-semibold uppercase tracking-[0.18em] text-on-dark-secondary">
+      <span className="mt-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-on-dark-secondary">
         {label}
       </span>
     </div>
@@ -407,7 +407,7 @@ function Recruiting() {
                         <Calendar className="h-3.5 w-3.5 shrink-0" />
                         <span className="truncate">{e.date}</span>
                         {isPast && (
-                          <span className="ml-1 inline-block px-1.5 py-0.5 text-[10px] font-mono uppercase tracking-wider bg-muted text-muted-foreground border border-border">
+                          <span className="ml-1 inline-block px-1.5 py-0.5 text-[11px] font-mono uppercase tracking-wider bg-muted text-muted-foreground border border-border">
                             Past
                           </span>
                         )}
@@ -449,7 +449,7 @@ function Recruiting() {
                         />
                       </span>
                       {isPast && (
-                        <span className="ml-2 inline-block px-2 py-0.5 text-[10px] font-mono uppercase tracking-wider bg-muted text-muted-foreground border border-border">
+                        <span className="ml-2 inline-block px-2 py-0.5 text-[11px] font-mono uppercase tracking-wider bg-muted text-muted-foreground border border-border">
                           Past
                         </span>
                       )}
@@ -521,10 +521,10 @@ function Recruiting() {
           <Reveal delay={0.06}>
             <p className="mt-4 max-w-3xl text-muted-foreground">
               We recruit for curiosity, work ethic, and intellectual honesty, not pedigree. A
-              finance background helps, but we've taken students from every major. The process is
-              an application, a coffee chat with current members, and an interview round that
-              covers both behavioral and technical questions. Use the guide below to walk in
-              confident and prepared.
+              finance background helps, but we've taken students from every major. The process is an
+              application, a coffee chat with current members, and an interview round that covers
+              both behavioral and technical questions. Use the guide below to walk in confident and
+              prepared.
             </p>
           </Reveal>
 

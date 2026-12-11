@@ -241,8 +241,7 @@ function Learn() {
                 className="mt-4 block font-display text-5xl font-bold md:text-6xl"
                 style={{ lineHeight: "1.02" }}
               >
-                Learn the craft,{" "}
-                <br />
+                Learn the craft, <br />
                 <span className="text-gold">then prove it.</span>
               </span>
             </h1>
@@ -273,8 +272,7 @@ function Learn() {
               className="font-display font-bold text-ink"
               style={{ fontSize: "clamp(2rem, 4vw, 3rem)" }}
             >
-              Two tracks,{" "}
-              <br />
+              Two tracks, <br />
               one standard.
             </h2>
           </Reveal>
@@ -514,8 +512,7 @@ function Learn() {
             className="font-display font-bold text-background"
             style={{ fontSize: "clamp(2rem, 4.5vw, 3.5rem)" }}
           >
-            The resources are free.{" "}
-            <br />
+            The resources are free. <br />
             <span className="text-gold">The seat is earned.</span>
           </h2>
           <p className="mt-6 text-on-dark-secondary max-w-xl mx-auto">

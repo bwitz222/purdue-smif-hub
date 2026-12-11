@@ -27,9 +27,14 @@
 - [Sectors](https://www.purduesmif.org/sectors): Coverage teams across equities, fixed income & macro, and portfolio + risk management.
 - [Holdings](https://www.purduesmif.org/holdings): Current portfolio positions, allocations, and returns.
 - [Performance](https://www.purduesmif.org/performance): Annual and cumulative returns vs. the S&P 500.
-- [Research](https://www.purduesmif.org/research): Equity research reports, semester reports, and annual reports.
-- [Learn](https://www.purduesmif.org/learn): Curriculum, valuation resources, analyst training materials, and a glossary of investing terms.
-- [Recruiting](https://www.purduesmif.org/recruiting): Recruiting calendar plus technical and behavioral interview prep guide.
+- [Research](https://www.purduesmif.org/research): Equity research reports, semester reports, and annual reports. Each report has its own page at /research/<slug>.
+- [Stock Pitches](https://www.purduesmif.org/stock-pitches): How analysts build and defend a stock pitch before the investment committee, and how the vote decides it.
+- [Learn](https://www.purduesmif.org/learn): Curriculum, valuation resources, and analyst training materials.
+- [Investing Glossary](https://www.purduesmif.org/learn/glossary): Plain-English definitions of DCF, WACC, free cash flow, EV/EBITDA, alpha, beta, and other investing terms.
+- [Student Managed Investment Funds](https://www.purduesmif.org/student-managed-investment-funds): What a student managed investment fund is, how one is governed, and how Purdue SMIF invests real capital.
+- [Recruiting](https://www.purduesmif.org/recruiting): Recruiting calendar and an overview of the interview process.
+- [Technical Interview Prep](https://www.purduesmif.org/recruiting/technical-interview-prep): Accounting foundations, valuation basics, market awareness, and how to structure a stock pitch.
+- [Behavioral Interview Prep](https://www.purduesmif.org/recruiting/behavioral-interview-prep): Knowing your why, STAR stories, learning the fund, and questions to ask interviewers.
 - [Apply](https://www.purduesmif.org/apply): Application timeline, how to join, and FAQ (including whether SMIF is a finance club or an investment club).
 - [Contact](https://www.purduesmif.org/contact): Email, address, and LinkedIn.
 

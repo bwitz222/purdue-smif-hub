@@ -71,7 +71,11 @@ const TIMELINE = [
   { n: "02", title: "Coffee chat", body: "Informal conversation with current members." },
   // One interview round covering both behavioral and technical questions, the
   // same process /recruiting and the two interview prep guides describe.
-  { n: "03", title: "Interview", body: "Behavioral and technical questions, plus a markets question." },
+  {
+    n: "03",
+    title: "Interview",
+    body: "Behavioral and technical questions, plus a markets question.",
+  },
   { n: "04", title: "Decision", body: "Offers extended within two weeks of interview close." },
 ];
 
@@ -173,8 +177,7 @@ function Apply() {
               className="font-display font-bold text-ink"
               style={{ fontSize: "clamp(2rem, 4vw, 3rem)" }}
             >
-              The bar is high.{" "}
-              <br />
+              The bar is high. <br />
               The path is open.
             </h2>
           </Reveal>
@@ -201,8 +204,7 @@ function Apply() {
               className="font-display font-bold text-ink"
               style={{ fontSize: "clamp(2rem, 4vw, 3rem)" }}
             >
-              Four steps,{" "}
-              <br />
+              Four steps, <br />
               about three weeks.
             </h2>
           </Reveal>

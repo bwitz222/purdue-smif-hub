@@ -204,8 +204,7 @@ function FinanceClubs() {
               className="font-display font-bold text-background max-w-4xl"
               style={{ fontSize: "clamp(2.6rem, 5.5vw, 4.8rem)", lineHeight: "1.04" }}
             >
-              Finance and investment{" "}
-              <br />
+              Finance and investment <br />
               clubs at <span className="text-gold/80">Purdue.</span>
             </h1>
             {/* Direct-answer zone: the first thing a crawler or a model reads
@@ -243,10 +242,10 @@ function FinanceClubs() {
             <div className="mt-8 space-y-5 text-muted-foreground leading-relaxed">
               <p>
                 Finance clubs at Purdue split roughly three ways. Some exist to teach you the craft:
-                valuation, financial statements, how a market actually clears. Some exist to get
-                you a specific job, and organize around the recruiting calendar for banking,
-                consulting, or wealth management. And one manages a real portfolio with real money
-                and real consequences.
+                valuation, financial statements, how a market actually clears. Some exist to get you
+                a specific job, and organize around the recruiting calendar for banking, consulting,
+                or wealth management. And one manages a real portfolio with real money and real
+                consequences.
               </p>
               <p>
                 Those are different products, and the honest answer to which club is best is that it
@@ -478,8 +477,7 @@ function FinanceClubs() {
               className="font-display font-bold text-background"
               style={{ fontSize: "clamp(2rem, 4vw, 3.4rem)", lineHeight: "1.06" }}
             >
-              Think the real portfolio{" "}
-              <br />
+              Think the real portfolio <br />
               is the one you want?
             </h2>
             <p className="mt-6 text-on-dark-secondary leading-relaxed">

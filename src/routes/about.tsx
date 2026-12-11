@@ -115,10 +115,8 @@ function About() {
               className="font-display font-bold text-background max-w-3xl"
               style={{ fontSize: "clamp(2.8rem, 6vw, 5.5rem)", lineHeight: "1.02" }}
             >
-              A legacy of{" "}
-              <br />
-              disciplined{" "}
-              <br />
+              A legacy of <br />
+              disciplined <br />
               <span className="text-gold/80">investing.</span>
             </h1>
             <p className="mt-4 text-xl text-gold">

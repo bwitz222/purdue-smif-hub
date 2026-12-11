@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { CONTENT_ROUTES, contentRoute, formatLongDate } from "@/lib/content-routes";
 
@@ -36,5 +37,22 @@ describe("CONTENT_ROUTES", () => {
 
   it("formats dates in house style", () => {
     expect(formatLongDate("2026-11-10")).toBe("November 10, 2026");
+  });
+});
+
+describe("llms.txt coverage", () => {
+  const read = (f: string) => readFileSync(new URL(`../../public/${f}`, import.meta.url), "utf8");
+
+  // A page left out of llms.txt is invisible to answer engines that read it.
+  it.each([
+    ["llms.txt", (url: string) => `(${url})`],
+    ["llms-full.txt", (url: string) => `${url}\n`],
+  ])("%s links every content route", (file, link) => {
+    const text = read(file);
+    for (const r of CONTENT_ROUTES) {
+      expect(text, `${file} is missing ${r.path}`).toContain(
+        link(`https://www.purduesmif.org${r.path}`),
+      );
+    }
   });
 });

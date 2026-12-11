@@ -32,10 +32,7 @@ export const Route = createFileRoute("/research_/$slug")({
       // Database unreachable: keep the page out of the index until it can say
       // what the publication is.
       return {
-        meta: [
-          { title: "Research | Purdue SMIF" },
-          { name: "robots", content: "noindex, follow" },
-        ],
+        meta: [{ title: "Research | Purdue SMIF" }, { name: "robots", content: "noindex, follow" }],
       };
     }
     const series = SERIES_LABEL[pub.category];
@@ -152,7 +149,9 @@ function PublicationPage() {
     return (
       <section className="container-prose max-w-3xl py-24">
         <BackLink />
-        <h1 className="mt-8 font-display text-4xl font-bold">This publication can't load right now.</h1>
+        <h1 className="mt-8 font-display text-4xl font-bold">
+          This publication can't load right now.
+        </h1>
         <p className="mt-4 text-muted-foreground">
           The research library is temporarily unavailable. Try again in a few minutes, or browse
           everything on the{" "}

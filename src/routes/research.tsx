@@ -151,8 +151,7 @@ export const Route = createFileRoute("/research")({
         },
         ...socialMeta({
           title: "Research | Purdue SMIF",
-          description:
-            "Read SMIF's Macro Brief, stock pitch decks, equity research, and reports.",
+          description: "Read SMIF's Macro Brief, stock pitch decks, equity research, and reports.",
           url,
           image: OG_RESEARCH,
         }),
@@ -233,7 +232,14 @@ function Research() {
   const published = SERIES.filter((s) => countFor(s.value) > 0);
   const upcoming = SERIES.filter((s) => countFor(s.value) === 0);
   const chips = SERIES.filter((s) => countFor(s.value) > 0 || s.value === active);
-  const LG_COLS = ["", "lg:grid-cols-1", "lg:grid-cols-2", "lg:grid-cols-3", "lg:grid-cols-4", "lg:grid-cols-5"];
+  const LG_COLS = [
+    "",
+    "lg:grid-cols-1",
+    "lg:grid-cols-2",
+    "lg:grid-cols-3",
+    "lg:grid-cols-4",
+    "lg:grid-cols-5",
+  ];
 
   return (
     <>
@@ -294,53 +300,53 @@ function Research() {
           Series
         </h2>
         {published.length > 0 && (
-        <ul
-          className={`mt-5 grid gap-px border border-border bg-border ${published.length > 1 ? "sm:grid-cols-2" : ""} ${LG_COLS[published.length]}`}
-        >
-          {published.map((s) => {
-            const n = countFor(s.value);
-            const isActive = active === s.value;
-            return (
-              <li
-                key={s.value}
-                // An odd count leaves one card alone on the last two-column
-                // row; it spans the row there.
-                className={`bg-background ${published.length % 2 === 1 && published.length > 1 ? "sm:last:col-span-2 lg:last:col-span-1" : ""}`}
-              >
-                <button
-                  type="button"
-                  aria-pressed={isActive}
-                  onClick={() => {
-                    selectSeries(isActive ? "all" : s.value);
-                    document
-                      .getElementById("library")
-                      ?.scrollIntoView({ behavior: "smooth", block: "start" });
-                  }}
-                  className={`group flex h-full w-full flex-col p-6 text-left transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold ${
-                    isActive ? "bg-secondary" : "hover:bg-secondary/50"
-                  }`}
+          <ul
+            className={`mt-5 grid gap-px border border-border bg-border ${published.length > 1 ? "sm:grid-cols-2" : ""} ${LG_COLS[published.length]}`}
+          >
+            {published.map((s) => {
+              const n = countFor(s.value);
+              const isActive = active === s.value;
+              return (
+                <li
+                  key={s.value}
+                  // An odd count leaves one card alone on the last two-column
+                  // row; it spans the row there.
+                  className={`bg-background ${published.length % 2 === 1 && published.length > 1 ? "sm:last:col-span-2 lg:last:col-span-1" : ""}`}
                 >
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold-deep">
-                    {s.cadence ?? s.byline}
-                  </span>
-                  <span className="mt-2 font-display text-xl font-bold leading-tight">
-                    {s.label}
-                  </span>
-                  <span className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                    {s.description}
-                  </span>
-                  <span className="mt-auto flex items-center justify-between pt-5 font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
-                    {`${n} ${n === 1 ? "issue" : "issues"}`}
-                    <ArrowUpRight
-                      className="h-3.5 w-3.5 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
-                      aria-hidden="true"
-                    />
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+                  <button
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => {
+                      selectSeries(isActive ? "all" : s.value);
+                      document
+                        .getElementById("library")
+                        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }}
+                    className={`group flex h-full w-full flex-col p-6 text-left transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold ${
+                      isActive ? "bg-secondary" : "hover:bg-secondary/50"
+                    }`}
+                  >
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold-deep">
+                      {s.cadence ?? s.byline}
+                    </span>
+                    <span className="mt-2 font-display text-xl font-bold leading-tight">
+                      {s.label}
+                    </span>
+                    <span className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                      {s.description}
+                    </span>
+                    <span className="mt-auto flex items-center justify-between pt-5 font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+                      {`${n} ${n === 1 ? "issue" : "issues"}`}
+                      <ArrowUpRight
+                        className="h-3.5 w-3.5 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+                        aria-hidden="true"
+                      />
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
         )}
         {upcoming.length > 0 && (
           <p className="mt-4 text-sm text-muted-foreground">
@@ -490,7 +496,7 @@ function FeaturedPublication({ pub }: { pub: PublicationRow }) {
       <div className="relative flex flex-col justify-between gap-10 bg-ink p-8 text-background md:p-10">
         <span aria-hidden="true" className="absolute inset-x-0 top-0 h-0.5 bg-gradient-gold" />
         <div>
-          <span className="text-[10px] font-semibold uppercase tracking-[0.28em] text-gold">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.28em] text-gold">
             {series?.label ?? "Report"}
           </span>
           {pub.ticker ? (
@@ -577,7 +583,7 @@ function PublicationRowItem({ pub, showSeries }: { pub: PublicationRow; showSeri
       </div>
       <div className="min-w-0">
         {eyebrow.length > 0 && (
-          <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold-deep">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold-deep">
             {eyebrow.join(" · ")}
           </div>
         )}
@@ -659,7 +665,7 @@ function EmptyState({ series, query }: { series: (typeof SERIES)[number] | null;
   return (
     <div className="relative border border-border bg-secondary/30 p-12 text-center md:p-16">
       <span aria-hidden="true" className="absolute inset-x-0 top-0 h-0.5 bg-gradient-gold" />
-      <span className="text-[10px] font-semibold uppercase tracking-[0.28em] text-gold-deep">
+      <span className="text-[11px] font-semibold uppercase tracking-[0.28em] text-gold-deep">
         {series ? `${series.label} · Coming soon` : "Coming soon"}
       </span>
       <h3 className="mx-auto mt-4 max-w-xl font-display text-2xl font-bold leading-tight text-ink md:text-3xl">
