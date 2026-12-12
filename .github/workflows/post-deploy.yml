@@ -33,7 +33,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      # A production deployment's environment_url is its unique *.vercel.app
+      # URL, which sits behind Vercel deployment protection and returns a login
+      # page with no assets. Check the public domain instead: it is what
+      # visitors load, and the only place a Cloudflare edge problem shows up.
       - name: Check assets
         env:
-          TARGET_URL: ${{ github.event.inputs.url || github.event.deployment_status.environment_url }}
+          TARGET_URL: ${{ github.event.inputs.url || 'https://www.purduesmif.org' }}
         run: node scripts/check-assets.mjs "$TARGET_URL"
