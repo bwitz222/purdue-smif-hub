@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo, useEffect, useRef, useCallback } from "react";
 import { ArrowUpDown, ArrowUp, ArrowDown, AlertCircle, Filter, Search } from "lucide-react";
 import { holdings as baseHoldings, type Holding } from "@/data/holdings";
 import { getCachedQuotes } from "@/lib/quotes.functions";
@@ -10,11 +10,20 @@ import {
   OG_HOLDINGS,
   PAGE_META,
   holdingsDatasetLd,
+  jsonLd,
 } from "@/lib/seo";
 import { CountUp } from "@/components/CountUp";
 import { Reveal } from "@/components/Reveal";
-import { teamForIndustry, teamSlug, TEAM_INDUSTRIES } from "@/lib/portfolio";
-import { motion } from "framer-motion";
+import {
+  teamForIndustry,
+  teamSlug,
+  TEAM_INDUSTRIES,
+  industryLabel,
+  industryFromParam,
+} from "@/lib/portfolio";
+// m, not motion: the app root provides LazyMotion, so this loads only the
+// animation features it needs instead of the full framer-motion bundle.
+import { m } from "framer-motion";
 import { useLiveBook } from "@/lib/use-live-book";
 import { DataStatus } from "@/components/DataStatus";
 import { asOfText } from "@/lib/market-calendar";
@@ -24,12 +33,14 @@ type HoldingsSearch = { team?: string; sector?: string; q?: string };
 export const Route = createFileRoute("/holdings")({
   component: HoldingsPage,
   // Deep links from /sectors: ?team=Financials narrows the table to that
-  // coverage team's positions, ?q=AMZN pre-fills the search. Unknown teams are
-  // dropped so a stale link falls back to the full book.
+  // coverage team's positions, ?q=AMZN pre-fills the search, and ?sector= is
+  // the sector filter, written back to the URL so a filtered view can be shared
+  // and survives a refresh. Unknown teams and sectors are dropped so a stale or
+  // mistyped link falls back to the full book.
   validateSearch: (search: Record<string, unknown>): HoldingsSearch => ({
     team:
       typeof search.team === "string" && search.team in TEAM_INDUSTRIES ? search.team : undefined,
-    sector: typeof search.sector === "string" && search.sector ? search.sector : undefined,
+    sector: typeof search.sector === "string" ? industryFromParam(search.sector) : undefined,
     q: typeof search.q === "string" && search.q.trim() ? search.q.trim() : undefined,
   }),
   // SSR loader — seed the quote table from quote_cache (read-only, no
@@ -38,7 +49,7 @@ export const Route = createFileRoute("/holdings")({
   // getLiveQuotes query takes over after hydration (initialDataUpdatedAt
   // keeps it stale-aware, so the self-heal still fires when the cache is old).
   loader: async () => ({ cachedQuotes: await getCachedQuotes() }),
-  head: () => ({
+  head: ({ loaderData }) => ({
     meta: [
       { title: PAGE_META.holdings.title },
       {
@@ -59,10 +70,13 @@ export const Route = createFileRoute("/holdings")({
       // Search indexes). dateModified is omitted here: the trading session the
       // prices belong to is only known client-side, and a guessed date is worse
       // than none.
-      { type: "application/ld+json", children: JSON.stringify(holdingsDatasetLd()) },
       {
         type: "application/ld+json",
-        children: JSON.stringify({
+        children: jsonLd(holdingsDatasetLd(loaderData?.cachedQuotes?.sessionDate)),
+      },
+      {
+        type: "application/ld+json",
+        children: jsonLd({
           "@context": "https://schema.org",
           "@type": "ItemList",
           name: "Purdue SMIF Holdings",
@@ -75,7 +89,7 @@ export const Route = createFileRoute("/holdings")({
             item: {
               "@type": "Thing",
               name: h.symbol,
-              description: `${h.company} (${h.industry})`,
+              description: `${h.company} (${industryLabel(h.industry)})`,
               identifier: h.symbol,
             },
           })),
@@ -130,7 +144,7 @@ function KpiCard({
       )}
       {sub && <div className="text-xs text-muted-foreground font-mono mt-0.5">{sub}</div>}
       {asOf && (
-        <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-muted-foreground mt-1">
+        <div className="text-[11px] font-mono uppercase tracking-[0.18em] text-muted-foreground mt-1">
           As of {asOf}
         </div>
       )}
@@ -194,6 +208,41 @@ function HoldingsPage() {
     return () => clearTimeout(id);
   }, [query]);
 
+  // The sector filter lives in the URL (?sector=), so a filtered view can be
+  // linked and survives a refresh. The effect above mirrors the URL back into
+  // state, which also covers back/forward.
+  const chooseSector = useCallback(
+    (next: string, opts: { dropTeam?: boolean } = {}) => {
+      setSector(next);
+      navigate({
+        search: (prev: HoldingsSearch) => ({
+          ...(opts.dropTeam ? {} : { team: prev.team }),
+          q: prev.q,
+          sector: next === "All" ? undefined : next,
+        }),
+        replace: true,
+      });
+    },
+    [navigate],
+  );
+
+  // Right-edge fade on the desktop table while there is more to scroll to.
+  const tableScrollRef = useRef<HTMLDivElement>(null);
+  const [moreRight, setMoreRight] = useState(false);
+  useEffect(() => {
+    const el = tableScrollRef.current;
+    if (!el) return;
+    const update = () => setMoreRight(el.scrollLeft + el.clientWidth < el.scrollWidth - 1);
+    update();
+    el.addEventListener("scroll", update, { passive: true });
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
+    ro?.observe(el);
+    return () => {
+      el.removeEventListener("scroll", update);
+      ro?.disconnect();
+    };
+  });
+
   // Sticky compact summary appears after the hero scrolls past — md+ only.
   // On mobile the sticky bar would stack under the site header and eat
   // viewport, so we skip the scroll listener entirely below md.
@@ -239,9 +288,18 @@ function HoldingsPage() {
     () => ["All", ...Array.from(new Set(scoped.map((h) => h.industry)))],
     [scoped],
   );
+  // A ?q= deep link that names a held ticker means that ticker: /sectors links
+  // DE and LLY, and a substring match also pulled in OXY ("Occidental") and
+  // ALLY. Once the visitor edits the box, it is an ordinary fuzzy search again.
+  const exactSymbol =
+    search.q && debouncedQuery === search.q
+      ? scoped.find((h) => h.symbol.toLowerCase() === search.q!.toLowerCase())?.symbol
+      : undefined;
   const rows = useMemo(() => {
     let filtered = sector === "All" ? scoped : scoped.filter((h) => h.industry === sector);
-    if (debouncedQuery) {
+    if (exactSymbol) {
+      filtered = filtered.filter((h) => h.symbol === exactSymbol);
+    } else if (debouncedQuery) {
       const q = debouncedQuery.toLowerCase();
       filtered = filtered.filter(
         (h) => h.symbol.toLowerCase().includes(q) || h.company.toLowerCase().includes(q),
@@ -256,13 +314,30 @@ function HoldingsPage() {
         ? String(av).localeCompare(String(bv))
         : String(bv).localeCompare(String(av));
     });
-  }, [sortKey, sortDir, sector, scoped, debouncedQuery]);
+  }, [sortKey, sortDir, sector, scoped, debouncedQuery, exactSymbol]);
+  const sectorName = industryLabel(sector);
   const emptyMessage =
     sector !== "All" && debouncedQuery
-      ? `No positions match "${debouncedQuery}" in ${sector}`
+      ? `No positions match "${debouncedQuery}" in ${sectorName}`
       : debouncedQuery
         ? `No positions match "${debouncedQuery}"`
-        : `No positions in ${sector}`;
+        : `No positions in ${sectorName}`;
+  // Totals for the rows shown, so the footer's Day and Return % agree with the
+  // summary cards' definitions (prior value = value - day gain, return on cost).
+  const totals = useMemo(() => {
+    const value = rows.reduce((t, r) => t + r.value, 0);
+    const dayGain = rows.reduce((t, r) => t + r.dayGain, 0);
+    const prior = value - dayGain;
+    const totalReturn = rows.reduce((t, r) => t + r.totalReturn, 0);
+    const cost = rows.reduce((t, r) => t + r.costBasis, 0);
+    return {
+      value,
+      dayPct: prior > 0 ? (dayGain / prior) * 100 : 0,
+      totalReturn,
+      returnPct: cost > 0 ? (totalReturn / cost) * 100 : 0,
+      allocation: rows.reduce((t, r) => t + r.allocation, 0),
+    };
+  }, [rows]);
   const toggleSort = (k: SortKey) => {
     if (k === sortKey) setSortDir(sortDir === "asc" ? "desc" : "asc");
     else {
@@ -315,6 +390,13 @@ function HoldingsPage() {
   const varDisplay = metric(risk?.var95Dollar, (v) => fmtUSD(v, { maximumFractionDigits: 0 }));
   const exposureDisplay =
     risk?.grossExposurePct == null ? "Not yet computed" : `${risk.grossExposurePct.toFixed(1)}%`;
+  const sharpeSub = risk?.sufficient
+    ? `Daily returns, trailing ${risk.lookbackDays} trading days${
+        risk.riskFreeRatePct != null
+          ? `, rf ${risk.riskFreeRatePct.toFixed(2)}% (3-month T-bill)`
+          : ""
+      }`
+    : undefined;
   const varLookbackNote =
     risk?.sufficient && risk.var95Pct != null
       ? `${risk.var95Pct.toFixed(2)}% · trailing ${risk.lookbackDays} trading days${risk.fullYear ? "" : " (<1yr)"}`
@@ -347,7 +429,7 @@ function HoldingsPage() {
               </span>
             </span>
             <span className="hidden sm:inline">
-              <span className="text-muted-foreground">Total</span>{" "}
+              <span className="text-muted-foreground">Return on cost</span>{" "}
               <span
                 className={`font-semibold ${portfolioSummary.totalReturnPct >= 0 ? "text-gain" : "text-loss"}`}
               >
@@ -364,14 +446,15 @@ function HoldingsPage() {
       <section className="border-b border-border bg-secondary/30">
         <div className="container-prose py-20">
           <span className="rule-gold mb-5 block" />
-          <span className="text-xs font-semibold uppercase tracking-[0.32em] text-gold-deep block mb-4">
-            Portfolio Holdings
-          </span>
-          <h1
-            className="font-display font-bold text-ink"
-            style={{ fontSize: "clamp(2.5rem, 6vw, 5rem)" }}
-          >
-            Current portfolio.
+          <h1 className="font-display font-bold text-ink">
+            {/* The eyebrow is part of the h1, so the heading names the page's
+                subject and not only the display line. */}
+            <span className="mb-4 block font-body text-xs font-semibold uppercase leading-normal tracking-[0.32em] text-gold-deep">
+              Purdue SMIF portfolio holdings
+            </span>
+            <span className="block" style={{ fontSize: "clamp(2.5rem, 6vw, 5rem)" }}>
+              Current portfolio.
+            </span>
           </h1>
           <DataStatus status={status} />
           <p className="mt-8 max-w-2xl text-muted-foreground leading-relaxed">
@@ -417,10 +500,10 @@ function HoldingsPage() {
             sub={`${((portfolioSummary.cashHoldings / portfolioSummary.portfolioValue) * 100).toFixed(1)}% of portfolio`}
           />
           <KpiCard
-            label="Total Return"
+            label="Unrealized Return on Cost"
             asOf={quotesAsOf}
             value={fmtPct(portfolioSummary.totalReturnPct)}
-            sub={fmtUSD(portfolioSummary.totalReturn, { maximumFractionDigits: 0 })}
+            sub={`${fmtUSD(portfolioSummary.totalReturn, { maximumFractionDigits: 0 })} on current positions' cost basis`}
             accent={portfolioSummary.totalReturnPct >= 0 ? "positive" : "negative"}
           />
           <KpiCard
@@ -439,18 +522,12 @@ function HoldingsPage() {
             hint="How much the portfolio's value swings, annualized. Higher means more variable."
           />
           <KpiCard
-            label="Sharpe Ratio"
+            label="Sharpe Ratio · Daily"
             value={sharpeDisplay}
             muted={noRisk || insufficient || risk?.sharpe == null}
-            sub={
-              risk?.sufficient && risk?.riskFreeRatePct != null
-                ? `Excess return per unit risk · rf ${risk.riskFreeRatePct.toFixed(2)}%`
-                : risk?.sufficient
-                  ? "Excess return per unit of risk"
-                  : undefined
-            }
+            sub={sharpeSub}
             asOf={risk?.sufficient ? riskAsOf : undefined}
-            hint="Return earned above the risk-free rate per unit of volatility. Higher is better."
+            hint="Return earned above the risk-free rate per unit of volatility, for the positions held today. Higher is better. The Performance page's Sharpe ratio is a different measure: the fund's own monthly returns over five years."
           />
           <KpiCard
             label="95% 1-Day VaR"
@@ -470,7 +547,7 @@ function HoldingsPage() {
                 : undefined
             }
             asOf={risk?.grossExposurePct != null ? riskAsOf : undefined}
-            hint="Share of NAV invested in the market. Gross counts all positions, net is longs minus shorts — equal here because the fund is long-only."
+            hint="Share of NAV invested in the market. Gross counts all positions, net is longs minus shorts; they are equal here because the fund is long-only."
           />
         </Reveal>
 
@@ -482,9 +559,14 @@ function HoldingsPage() {
               <h2 className="text-xs uppercase tracking-[0.22em] text-muted-foreground">
                 Sector Allocation
               </h2>
-              <div className="text-[10px] font-mono uppercase tracking-[0.18em] text-muted-foreground">
+              <div className="text-[11px] font-mono uppercase tracking-[0.18em] text-muted-foreground">
                 % of invested capital{quotesAsOf ? `, ${quotesAsOf}` : ""}
-                {status.weights.sessionDate && <> · SPY weights {asOfText(status.weights)}</>}
+                {status.weights.sessionDate && (
+                  <span className="hidden sm:inline">
+                    {" "}
+                    · SPY weights {asOfText(status.weights)}
+                  </span>
+                )}
               </div>
             </div>
             <div className="space-y-2.5">
@@ -494,22 +576,22 @@ function HoldingsPage() {
                     <Link
                       to="/sectors"
                       hash={teamSlug(teamForIndustry(s) as string)}
-                      className="link-underline w-32 md:w-44 flex-shrink-0 truncate text-xs text-foreground/80 hover:text-gold-deep"
-                      title={`${s}: covered by the ${teamForIndustry(s)} team`}
+                      className="link-underline w-36 md:w-48 flex-shrink-0 truncate text-xs text-foreground/80 hover:text-gold-deep"
+                      title={`${industryLabel(s)}: covered by the ${teamForIndustry(s)} team`}
                     >
-                      {s}
+                      {industryLabel(s)}
                     </Link>
                   ) : (
                     <span
-                      className="w-32 md:w-44 flex-shrink-0 truncate text-xs text-foreground/80"
-                      title={s}
+                      className="w-36 md:w-48 flex-shrink-0 truncate text-xs text-foreground/80"
+                      title={industryLabel(s)}
                     >
-                      {s}
+                      {industryLabel(s)}
                     </span>
                   )}
                   <div className="flex-1 h-1.5 bg-muted relative">
                     {/* True 0–100 scale: bar width = pct so visual length matches the actual weight. */}
-                    <motion.div
+                    <m.div
                       className="h-full bg-gradient-gold origin-left"
                       initial={{ scaleX: 0 }}
                       whileInView={{ scaleX: 1 }}
@@ -555,15 +637,18 @@ function HoldingsPage() {
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-px bg-border">
               {[
-                { title: "Leaders", items: movers.gainers },
-                { title: "Laggards", items: movers.losers },
+                // "Best" and "Worst" rather than "Leaders" and "Laggards": on a
+                // down day the three best positions can all be losses.
+                { title: "Best day change", items: movers.gainers },
+                { title: "Worst day change", items: movers.losers },
               ].map((panel) => (
                 <div key={panel.title} className="bg-card border border-border p-6 hover-lift-sm">
                   <div className="flex items-baseline justify-between mb-4 gap-3">
                     <span className="text-xs uppercase tracking-[0.22em] text-muted-foreground">
                       {panel.title}
                     </span>
-                    <span className="text-[10px] font-mono uppercase tracking-[0.18em] text-muted-foreground">
+                    {/* Repeats the panel title, so it is dropped on phones where it wrapped. */}
+                    <span className="hidden sm:inline text-[11px] font-mono uppercase tracking-[0.18em] text-muted-foreground">
                       By day change %
                     </span>
                   </div>
@@ -575,9 +660,9 @@ function HoldingsPage() {
                           onClick={() => {
                             // A mover can sit outside the team being viewed; carry the
                             // industry in the URL so the team scope drops cleanly.
-                            if (team && !TEAM_INDUSTRIES[team]?.includes(h.industry))
-                              navigate({ search: { sector: h.industry }, replace: true });
-                            else setSector(h.industry);
+                            chooseSector(h.industry, {
+                              dropTeam: !!team && !TEAM_INDUSTRIES[team]?.includes(h.industry),
+                            });
                           }}
                           className="group row-rail w-full flex items-center gap-3 px-2 py-2 -mx-2 text-left hover:bg-secondary/40 cursor-pointer press"
                         >
@@ -597,7 +682,9 @@ function HoldingsPage() {
                             )}
                             {fmtPct(h.dayChange)}
                           </span>
-                          <span className="sr-only">, filter holdings to {h.industry}</span>
+                          <span className="sr-only">
+                            , filter holdings to {industryLabel(h.industry)}
+                          </span>
                         </button>
                       </li>
                     ))}
@@ -618,8 +705,9 @@ function HoldingsPage() {
           >
             <span className="text-ink">
               Showing the <strong>{team}</strong> team's {scoped.length}{" "}
-              {scoped.length === 1 ? "position" : "positions"} ({teamIndustries?.join(", ")}). SPY
-              is not listed here; its look-through share is counted in the sector allocation above.
+              {scoped.length === 1 ? "position" : "positions"} (
+              {teamIndustries?.map(industryLabel).join(", ")}). SPY is not listed here; its
+              look-through share is counted in the sector allocation above.
             </span>
             <span className="flex items-center gap-4">
               <Link
@@ -631,10 +719,7 @@ function HoldingsPage() {
               </Link>
               <button
                 type="button"
-                onClick={() => {
-                  setSector("All");
-                  navigate({ search: {}, replace: true });
-                }}
+                onClick={() => chooseSector("All", { dropTeam: true })}
                 className="inline-flex min-h-6 items-center font-bold text-ink underline underline-offset-4 cursor-pointer"
               >
                 Show all holdings
@@ -666,13 +751,13 @@ function HoldingsPage() {
                 <span className="sr-only">Filter by sector</span>
                 <select
                   value={sector}
-                  onChange={(e) => setSector(e.target.value)}
+                  onChange={(e) => chooseSector(e.target.value)}
                   aria-label="Filter by sector"
                   className="min-h-11 border border-border bg-background px-3 text-xs font-semibold uppercase tracking-wider text-foreground outline-none focus:border-ink"
                 >
                   {sectors.map((s) => (
                     <option key={s} value={s}>
-                      {s}
+                      {s === "All" ? "All" : industryLabel(s)}
                     </option>
                   ))}
                 </select>
@@ -683,14 +768,15 @@ function HoldingsPage() {
                 return (
                   <button
                     key={s}
-                    onClick={() => setSector(s)}
+                    type="button"
+                    onClick={() => chooseSector(s)}
                     aria-pressed={active}
                     // min-h-11 keeps the touch target ≥44px; py-2.5 makes the
                     // visual block match that height so the hit area and the
                     // rendered chip share the same bounds (no offset clicks).
                     className={`inline-flex min-h-11 items-center px-3 py-2.5 text-xs font-semibold uppercase tracking-wider border press cursor-pointer ${active ? "bg-ink text-background border-ink" : "bg-background text-foreground border-border hover:border-ink hover:bg-secondary"}`}
                   >
-                    {s}
+                    {s === "All" ? "All" : industryLabel(s)}
                   </button>
                 );
               })
@@ -710,10 +796,11 @@ function HoldingsPage() {
               Try a different sector or clear the filter.
             </p>
             <button
+              type="button"
               onClick={() => {
                 setSector("All");
                 setQuery("");
-                if (team) navigate({ search: {}, replace: true });
+                navigate({ search: {}, replace: true });
               }}
               className="inline-flex items-center gap-2 mt-5 border border-ink px-4 py-2 text-xs uppercase tracking-wider hover:bg-ink hover:text-background press cursor-pointer"
             >
@@ -733,7 +820,7 @@ function HoldingsPage() {
                       </div>
                       <div className="text-sm font-medium truncate">{h.company}</div>
                       <div className="text-[11px] text-muted-foreground mt-0.5">
-                        {h.industry}
+                        {industryLabel(h.industry)}
                         {teamForIndustry(h.industry) && (
                           <>
                             {" · "}
@@ -764,7 +851,7 @@ function HoldingsPage() {
                   </div>
                   <div className="mt-3 grid grid-cols-3 gap-3 border-t border-border pt-3 text-xs">
                     <div>
-                      <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                      <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
                         Value
                       </div>
                       <div className="font-mono mt-0.5">
@@ -772,7 +859,7 @@ function HoldingsPage() {
                       </div>
                     </div>
                     <div>
-                      <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                      <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
                         Return
                       </div>
                       <div
@@ -787,7 +874,7 @@ function HoldingsPage() {
                       </div>
                     </div>
                     <div className="text-right">
-                      <div className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                      <div className="text-[11px] uppercase tracking-wider text-muted-foreground">
                         Weight
                       </div>
                       <div className="font-mono mt-0.5 text-muted-foreground">
@@ -799,136 +886,173 @@ function HoldingsPage() {
               ))}
             </div>
 
-            {/* Desktop: full table */}
-            <div className="hidden md:block overflow-x-auto border border-border">
-              <table className="w-full text-left text-sm">
-                <caption className="sr-only">Portfolio holdings, sortable by column</caption>
-                <thead className="bg-ink text-background">
-                  <tr>
-                    {cols.map((c) => {
-                      const ariaSort: "ascending" | "descending" | "none" =
-                        sortKey === c.k ? (sortDir === "asc" ? "ascending" : "descending") : "none";
-                      return (
-                        <th
-                          key={c.k}
-                          aria-sort={ariaSort}
-                          className={`px-4 py-3 text-xs font-semibold uppercase tracking-[0.14em] whitespace-nowrap ${c.align === "right" ? "text-right" : ""}`}
+            {/* Desktop: full table. Sized to fit the 1440px layout with every
+                column visible (it was 1,328px in a 1,182px box, hiding Return %
+                and Weight). Below that, the first column stays put while the rest
+                scrolls, and a fade on the right edge says there is more. */}
+            <div className="relative hidden md:block border border-border">
+              <div
+                ref={tableScrollRef}
+                className="overflow-x-auto"
+                tabIndex={0}
+                role="region"
+                aria-label="Holdings table"
+              >
+                <table className="w-full text-left text-sm">
+                  <caption className="sr-only">Portfolio holdings, sortable by column</caption>
+                  <thead className="bg-ink text-background">
+                    <tr>
+                      {cols.map((c) => {
+                        const ariaSort: "ascending" | "descending" | "none" =
+                          sortKey === c.k
+                            ? sortDir === "asc"
+                              ? "ascending"
+                              : "descending"
+                            : "none";
+                        return (
+                          <th
+                            key={c.k}
+                            aria-sort={ariaSort}
+                            className={`px-3 py-3 text-xs font-semibold uppercase tracking-[0.1em] whitespace-nowrap ${c.align === "right" ? "text-right" : ""} ${c.k === "company" ? "sticky left-0 z-10 bg-ink" : ""}`}
+                          >
+                            <button
+                              type="button"
+                              onClick={() => toggleSort(c.k)}
+                              className={`inline-flex items-center gap-1.5 hover:text-gold transition-colors duration-150 cursor-pointer ${c.align === "right" ? "ml-auto" : ""}`}
+                            >
+                              {c.label}
+                              <SortIcon active={sortKey === c.k} dir={sortDir} />
+                            </button>
+                          </th>
+                        );
+                      })}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {rows.map((h, idx) => (
+                      <tr
+                        key={h.symbol}
+                        className={`group border-t border-border hover:bg-secondary/50 transition-colors duration-150 ${idx % 2 === 0 ? "" : "bg-secondary/20"}`}
+                      >
+                        {/* Sticky cell needs an opaque background: the row stripes
+                          are translucent, so these are the same colors solid. */}
+                        <td
+                          className={`sticky left-0 z-[1] min-w-[9rem] max-w-[13rem] px-3 py-3 font-medium leading-snug transition-colors duration-150 group-hover:bg-[#f6f5ef] ${idx % 2 === 0 ? "bg-background" : "bg-[#f8f8f3]"}`}
                         >
-                          <button
-                            onClick={() => toggleSort(c.k)}
-                            className={`inline-flex items-center gap-1.5 hover:text-gold transition-colors duration-150 cursor-pointer ${c.align === "right" ? "ml-auto" : ""}`}
-                          >
-                            {c.label}
-                            <SortIcon active={sortKey === c.k} dir={sortDir} />
-                          </button>
-                        </th>
-                      );
-                    })}
-                  </tr>
-                </thead>
-                <tbody>
-                  {rows.map((h, idx) => (
-                    <tr
-                      key={h.symbol}
-                      className={`border-t border-border hover:bg-secondary/50 transition-colors duration-150 ${idx % 2 === 0 ? "" : "bg-secondary/20"}`}
-                    >
-                      <td className="px-4 py-3 font-medium whitespace-nowrap">{h.company}</td>
-                      <td className="px-4 py-3 font-mono font-bold text-gold-deep tracking-wider">
-                        {h.symbol}
-                      </td>
-                      <td className="px-4 py-3 text-xs text-muted-foreground whitespace-nowrap">
-                        {h.industry}
-                        {teamForIndustry(h.industry) && (
-                          <Link
-                            to="/sectors"
-                            hash={teamSlug(teamForIndustry(h.industry) as string)}
-                            className="link-underline block text-gold-deep hover:text-ink"
-                          >
-                            {teamForIndustry(h.industry)} team
-                          </Link>
-                        )}
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono">{fmtUSD(h.price)}</td>
-                      <td className="px-4 py-3 text-right font-mono text-muted-foreground">
-                        {fmtNum(h.beta)}
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono">
-                        {h.shares.toLocaleString()}
-                      </td>
-                      <td className="px-4 py-3 text-right font-mono">
-                        {fmtUSD(h.value, { maximumFractionDigits: 0 })}
-                      </td>
-                      <td
-                        className={`px-4 py-3 text-right font-mono font-medium ${h.dayChange >= 0 ? "text-gain" : "text-loss"}`}
-                      >
-                        <span className="inline-flex items-center justify-end gap-0.5">
-                          {h.dayChange >= 0 ? (
-                            <ArrowUp className="h-3 w-3" aria-hidden="true" />
+                          {h.company}
+                        </td>
+                        <td className="px-3 py-3 font-mono font-bold text-gold-deep tracking-wider">
+                          {h.symbol}
+                        </td>
+                        <td className="px-3 py-3 text-xs whitespace-nowrap">
+                          {/* The sector name links to the covering team on /sectors,
+                            in place of a second "X team" line that made the
+                            column, and the table, too wide. */}
+                          {teamForIndustry(h.industry) ? (
+                            <Link
+                              to="/sectors"
+                              hash={teamSlug(teamForIndustry(h.industry) as string)}
+                              className="link-underline text-muted-foreground hover:text-gold-deep"
+                              title={`Covered by the ${teamForIndustry(h.industry)} team`}
+                            >
+                              {industryLabel(h.industry)}
+                              <span className="sr-only">, {teamForIndustry(h.industry)} team</span>
+                            </Link>
                           ) : (
-                            <ArrowDown className="h-3 w-3" aria-hidden="true" />
+                            <span className="text-muted-foreground">
+                              {industryLabel(h.industry)}
+                            </span>
                           )}
-                          {fmtPct(h.dayChange)}
-                        </span>
+                        </td>
+                        <td className="px-3 py-3 text-right font-mono">{fmtUSD(h.price)}</td>
+                        <td className="px-3 py-3 text-right font-mono text-muted-foreground">
+                          {fmtNum(h.beta)}
+                        </td>
+                        <td className="px-3 py-3 text-right font-mono">
+                          {h.shares.toLocaleString()}
+                        </td>
+                        <td className="px-3 py-3 text-right font-mono">
+                          {fmtUSD(h.value, { maximumFractionDigits: 0 })}
+                        </td>
+                        <td
+                          className={`px-3 py-3 text-right font-mono font-medium ${h.dayChange >= 0 ? "text-gain" : "text-loss"}`}
+                        >
+                          <span className="inline-flex items-center justify-end gap-0.5">
+                            {h.dayChange >= 0 ? (
+                              <ArrowUp className="h-3 w-3" aria-hidden="true" />
+                            ) : (
+                              <ArrowDown className="h-3 w-3" aria-hidden="true" />
+                            )}
+                            {fmtPct(h.dayChange)}
+                          </span>
+                        </td>
+                        <td
+                          className={`px-3 py-3 text-right font-mono ${h.totalReturn >= 0 ? "text-gain" : "text-loss"}`}
+                        >
+                          {fmtUSD(h.totalReturn, { maximumFractionDigits: 0 })}
+                        </td>
+                        <td
+                          className={`px-3 py-3 text-right font-mono font-semibold ${h.returnPct >= 0 ? "text-gain" : "text-loss"}`}
+                        >
+                          <span className="inline-flex items-center justify-end gap-0.5">
+                            {h.returnPct >= 0 ? (
+                              <ArrowUp className="h-3 w-3" aria-hidden="true" />
+                            ) : (
+                              <ArrowDown className="h-3 w-3" aria-hidden="true" />
+                            )}
+                            {fmtPct(h.returnPct)}
+                          </span>
+                        </td>
+                        <td className="px-3 py-3 text-right font-mono text-muted-foreground">
+                          {h.allocation.toFixed(2)}%
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                  <tfoot className="bg-secondary/60 border-t-2 border-ink font-semibold">
+                    <tr>
+                      <td className="sticky left-0 z-[1] bg-[#f5f3ed] px-3 py-4" colSpan={6}>
+                        Total · {rows.length} position{rows.length !== 1 ? "s" : ""}
+                      </td>
+                      <td className="px-3 py-4 text-right font-mono">
+                        {fmtUSD(totals.value, { maximumFractionDigits: 0 })}
+                      </td>
+                      {/* Same definition as the Day P&L card: change against the
+                        prior day's value of these positions. */}
+                      <td
+                        className={`px-3 py-4 text-right font-mono ${totals.dayPct >= 0 ? "text-gain" : "text-loss"}`}
+                      >
+                        {fmtPct(totals.dayPct)}
                       </td>
                       <td
-                        className={`px-4 py-3 text-right font-mono ${h.totalReturn >= 0 ? "text-gain" : "text-loss"}`}
+                        className={`px-3 py-4 text-right font-mono ${totals.totalReturn >= 0 ? "text-gain" : "text-loss"}`}
                       >
-                        {fmtUSD(h.totalReturn, { maximumFractionDigits: 0 })}
+                        {fmtUSD(totals.totalReturn, { maximumFractionDigits: 0 })}
                       </td>
                       <td
-                        className={`px-4 py-3 text-right font-mono font-semibold ${h.returnPct >= 0 ? "text-gain" : "text-loss"}`}
+                        className={`px-3 py-4 text-right font-mono ${totals.returnPct >= 0 ? "text-gain" : "text-loss"}`}
                       >
-                        <span className="inline-flex items-center justify-end gap-0.5">
-                          {h.returnPct >= 0 ? (
-                            <ArrowUp className="h-3 w-3" aria-hidden="true" />
-                          ) : (
-                            <ArrowDown className="h-3 w-3" aria-hidden="true" />
-                          )}
-                          {fmtPct(h.returnPct)}
-                        </span>
+                        {fmtPct(totals.returnPct)}
                       </td>
-                      <td className="px-4 py-3 text-right font-mono text-muted-foreground">
-                        {h.allocation.toFixed(2)}%
+                      <td className="px-3 py-4 text-right font-mono">
+                        {totals.allocation.toFixed(2)}%
                       </td>
                     </tr>
-                  ))}
-                </tbody>
-                <tfoot className="bg-secondary/60 border-t-2 border-ink font-semibold">
-                  <tr>
-                    <td className="px-4 py-4" colSpan={6}>
-                      Total · {rows.length} position{rows.length !== 1 ? "s" : ""}
-                    </td>
-                    <td className="px-4 py-4 text-right font-mono">
-                      {fmtUSD(
-                        rows.reduce((s, r) => s + r.value, 0),
-                        { maximumFractionDigits: 0 },
-                      )}
-                    </td>
-                    <td className="px-4 py-4 text-right font-mono text-muted-foreground">
-                      <span aria-hidden="true">-</span>
-                      <span className="sr-only">Not applicable</span>
-                    </td>
-                    <td
-                      className={`px-4 py-4 text-right font-mono ${rows.reduce((s, r) => s + r.totalReturn, 0) >= 0 ? "text-gain" : "text-loss"}`}
-                    >
-                      {fmtUSD(
-                        rows.reduce((s, r) => s + r.totalReturn, 0),
-                        { maximumFractionDigits: 0 },
-                      )}
-                    </td>
-                    <td className="px-4 py-4" />
-                    <td className="px-4 py-4 text-right font-mono">
-                      {rows.reduce((s, r) => s + r.allocation, 0).toFixed(2)}%
-                    </td>
-                  </tr>
-                </tfoot>
-              </table>
+                  </tfoot>
+                </table>
+              </div>
+              {moreRight && (
+                <div
+                  aria-hidden="true"
+                  className="pointer-events-none absolute inset-y-0 right-0 w-12 bg-gradient-to-l from-background to-transparent"
+                />
+              )}
             </div>
           </>
         )}
 
         <div className="border-t border-border pt-6 mt-10 space-y-2 text-xs text-muted-foreground max-w-3xl">
-          <div className="text-[10px] font-mono font-semibold uppercase tracking-[0.28em] text-muted-foreground">
+          <div className="text-[11px] font-mono font-semibold uppercase tracking-[0.28em] text-muted-foreground">
             Methodology &amp; disclaimer
           </div>
           <p>
@@ -942,9 +1066,11 @@ function HoldingsPage() {
             dollar and percent are computed against the same prior-day total.
           </p>
           <p>
-            Past performance does not guarantee future results. See the latest annual report for
-            audited figures.
+            <span className="font-semibold text-foreground">Return on cost:</span> unrealized gain
+            on the positions held today against what was paid for them. It is not the fund's total
+            return, which is on the Performance page.
           </p>
+          <p>Past performance is not indicative of future results.</p>
         </div>
       </section>
     </>

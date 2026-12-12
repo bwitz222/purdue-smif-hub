@@ -28,6 +28,8 @@ performance, publications and the contact form will not work.
 | `REFRESH_HOOK_SECRET`           | Gating the two cron webhooks          | Any high-entropy string; must match the pg_cron jobs      |
 | `POLYGON_API_KEY`               | End-of-day prices                     | polygon.io                                                |
 | `ALPHA_VANTAGE_API_KEY`         | S&P 500 benchmark, risk-free rate     | alphavantage.co                                           |
+| `VITE_TURNSTILE_SITE_KEY`       | Optional contact-form bot check       | Cloudflare Turnstile (public site key)                    |
+| `TURNSTILE_SECRET_KEY`          | Verifying the Turnstile token         | Cloudflare Turnstile, **server only**                     |
 
 In production these live in the Vercel project's Environment Variables, not in
 the repository. See `.env.example` for the annotated list.
@@ -131,9 +133,40 @@ It appears on the site on the next page load; no redeploy. PDF is best for decks
   weights together and derives everything from them; don't fetch these separately in
   a component.
 - **`src/routeTree.gen.ts` is generated.** Don't edit it.
+- **Static assets are cached immutable only when they exist.** `npm run build` runs
+  `scripts/patch-vercel-config.mjs` after `vite build`. Nitro's output marked every
+  `/assets/*` response immutable for a year, including 404s for missing files; one
+  such 404 got cached by Cloudflare in place of the site's only stylesheet. The
+  patch moves the immutable header to Vercel's `hit` phase (files that exist),
+  answers missing assets with an uncached 404, and lets header rules accumulate so
+  static files also get the security headers. It fails the build if Nitro's output
+  changes shape. `src/server.ts` also returns `no-store` for any `/assets/*` request
+  that reaches the function.
+- **Public server functions take no instructions from the caller.** `getLiveQuotes`
+  refreshes only the symbols in `src/data/holdings.ts`, whatever the request says,
+  and calls Polygon at most once every 5 minutes from the visitor path. The contact
+  form accepts JSON from the site's own origins only and is throttled per email and
+  per hour (optionally Turnstile too).
+- **Cron hooks** (`/api/public/hooks/*`) accept POST only (anything else is a 405)
+  and compare `x-refresh-secret` in constant time. To take the secret out of
+  `cron.job`, run `supabase/move-hook-secret-to-vault.sql` by hand and rotate it.
 
 ## Deployment
 
 Pushing to `main` triggers a Vercel production deploy. Pull requests get preview
-deployments. CI (`.github/workflows/ci.yml`) runs typecheck, unit tests, the
+deployments. CI (`.github/workflows/ci.yml`) installs from `bun.lock`
+(`bun install --frozen-lockfile`) and runs typecheck, lint, unit tests, the
 production build, and the browser + accessibility suite on every pull request.
+
+After each successful production deployment, `.github/workflows/post-deploy.yml`
+runs `npm run check:assets -- <url>`: it requests every CSS and JS bundle the live
+pages reference five times and fails on anything but a 200. The other suites run
+against local servers and cannot see the CDN. Run it by hand from the Actions tab
+(workflow_dispatch) after a Cloudflare purge.
+
+Security headers live in `vite.config.ts`. The Content-Security-Policy ships as
+`content-security-policy-report-only`: check the browser console for violations
+over a few deploys, then rename it to `content-security-policy` to enforce it.
+HSTS is sent with `includeSubDomains; preload`. Submitting the domain to
+<https://hstspreload.org> is a separate manual step; do it only after confirming
+every purduesmif.org subdomain serves HTTPS, because preload is hard to undo.

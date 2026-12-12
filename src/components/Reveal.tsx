@@ -1,4 +1,4 @@
-import { motion, useReducedMotion, type Variants } from "framer-motion";
+import { m, useReducedMotion, type Variants } from "framer-motion";
 import { useEffect, useState, type ReactNode } from "react";
 
 interface RevealProps {
@@ -24,7 +24,7 @@ function useHasMounted() {
 export function Reveal({ children, delay = 0, y = 24, className }: RevealProps) {
   const reduce = useReducedMotion();
   const mounted = useHasMounted();
-  const Tag = motion.div;
+  const Tag = m.div;
 
   if (reduce || !mounted) {
     return <div className={className}>{children}</div>;
@@ -71,7 +71,7 @@ export function RevealGroup({
   const count = Math.max(1, Children.count(children));
   const cappedStagger = Math.min(stagger, 0.6 / count);
   return (
-    <motion.div
+    <m.div
       initial="hidden"
       whileInView="visible"
       viewport={{ once: true, amount: 0.15 }}
@@ -82,7 +82,7 @@ export function RevealGroup({
       className={className}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 }
 
@@ -99,7 +99,7 @@ export function RevealItem({
   const mounted = useHasMounted();
   if (reduce || !mounted) return <div className={className}>{children}</div>;
   return (
-    <motion.div
+    <m.div
       variants={{
         hidden: { opacity: 0, y },
         visible: { opacity: 1, y: 0, transition: { duration: 0.62, ease: [0.22, 1, 0.36, 1] } },
@@ -107,6 +107,6 @@ export function RevealItem({
       className={className}
     >
       {children}
-    </motion.div>
+    </m.div>
   );
 }

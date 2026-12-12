@@ -1,11 +1,12 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useReducedMotion } from "@/lib/use-reduced-motion";
-import { Search, X } from "lucide-react";
+import { ChevronDown, Search, X } from "lucide-react";
 import { MemberCard, type Member } from "@/components/MemberCard";
 import { MemberDetailSheet } from "@/components/MemberDetailSheet";
 import {
   board,
+  memberSlug,
   sectorTeams,
   fixedIncomeMacro,
   portfolioManagers,
@@ -15,7 +16,7 @@ import {
   facultyCount,
   totalMemberCount,
 } from "@/data/team";
-import { socialMeta, canonical, breadcrumbLd, OG_TEAM } from "@/lib/seo";
+import { socialMeta, canonical, breadcrumbLd, OG_TEAM, jsonLd } from "@/lib/seo";
 import { jumpToSection } from "@/lib/jump-to";
 
 // Built from memberDirectory, not by concatenating the groups: seven people
@@ -52,7 +53,7 @@ export const Route = createFileRoute("/team/")({
     scripts: [
       {
         type: "application/ld+json",
-        children: JSON.stringify({
+        children: jsonLd({
           "@context": "https://schema.org",
           "@type": "ItemList",
           itemListElement: allMembers.map((m, i) => ({
@@ -61,6 +62,7 @@ export const Route = createFileRoute("/team/")({
             item: {
               "@type": "Person",
               name: m.name,
+              url: canonical(`/team/${memberSlug(m.name)}`),
               jobTitle: m.role,
               affiliation: { "@id": "https://www.purduesmif.org/#organization" },
             },
@@ -90,7 +92,7 @@ function SectionHeader({
           {kicker}
         </span>
         {typeof count === "number" && (
-          <span className="text-[10px] font-mono uppercase tracking-[0.22em] text-muted-foreground">
+          <span className="text-[11px] font-mono uppercase tracking-[0.22em] text-muted-foreground">
             {count} {count === 1 ? "result" : "results"}
           </span>
         )}
@@ -180,6 +182,22 @@ function Team() {
   const [group, setGroup] = useState<Group>("all");
   const [sectorFilter, setSectorFilter] = useState<string>("all");
   const [selected, setSelected] = useState<Member | null>(null);
+  // The card that opened the preview, so focus can go back to it on close.
+  const previewTrigger = useRef<HTMLElement | null>(null);
+  const openPreview = (m: Member, trigger: HTMLElement | null) => {
+    previewTrigger.current = trigger;
+    setSelected(m);
+  };
+  // Sector teams that are expanded on a phone in the default "All" view (see
+  // collapseTeams below). Keyed by team name.
+  const [openTeams, setOpenTeams] = useState<Set<string>>(() => new Set());
+  const toggleTeam = (name: string) =>
+    setOpenTeams((prev) => {
+      const next = new Set(prev);
+      if (next.has(name)) next.delete(name);
+      else next.add(name);
+      return next;
+    });
 
   // Sync URL ?sector=… → state and scroll to grid on change.
   useEffect(() => {
@@ -232,6 +250,39 @@ function Team() {
 
   const hasFilter = query.length > 0 || group !== "all" || sectorFilter !== "all";
 
+  // Typing a search while scrolled into the roster used to leave the visitor
+  // looking at blank space: the shorter result list (or the empty state) sat
+  // above the viewport, hidden behind the sticky bars, or below the fold when
+  // starting from the top. After each query change, bring the start of the
+  // results to just under the filter bar if it is out of view.
+  const filterBarRef = useRef<HTMLDivElement | null>(null);
+  const noResultsRef = useRef(totalResults === 0);
+  noResultsRef.current = totalResults === 0;
+  const skipFirstQueryEffect = useRef(true);
+  useEffect(() => {
+    if (skipFirstQueryEffect.current) {
+      skipFirstQueryEffect.current = false;
+      return;
+    }
+    const grid = gridRef.current;
+    const bar = filterBarRef.current;
+    if (!grid || !bar) return;
+    // Where the bar's bottom edge sits once it is stuck under the header. Its
+    // live position is no use here: before the page scrolls far enough the bar
+    // is not stuck yet, and after the list shrinks it can be scrolled away.
+    const stuckBottom = (parseFloat(getComputedStyle(bar).top) || 0) + bar.offsetHeight;
+    const top = grid.getBoundingClientRect().top;
+    const hiddenAbove = top < stuckBottom - 1;
+    const emptyBelowFold = noResultsRef.current && top > window.innerHeight - 200;
+    if (hiddenAbove || emptyBelowFold) window.scrollBy({ top: top - stuckBottom });
+  }, [query]);
+  // On a phone the unfiltered roster ran to about 46,700px, most of it the
+  // eight sector teams. In that one view each sector team collapses to its
+  // header with a show/hide button below the md breakpoint. Any search or chip
+  // filter shows every match expanded, and desktop is unchanged. Done with
+  // classes rather than a media query in JS, so the server HTML matches.
+  const collapseTeams = !hasFilter;
+
   const currentScopeValue = useMemo(() => {
     if (group === "board") return "leadership";
     if (group === "fim") return "fim";
@@ -272,11 +323,15 @@ function Team() {
     <>
       <section className="border-b border-border bg-secondary/40">
         <div className="container-prose py-24">
-          <span className="text-xs font-semibold uppercase tracking-[0.3em] text-gold-deep">
-            Team
-          </span>
-          <h1 className="mt-4 font-display text-5xl font-bold md:text-6xl max-w-3xl">
-            The people behind the portfolio.
+          {/* The eyebrow is part of the h1 so the heading carries the search
+              terms ("Purdue SMIF team") while the display line stays as is. */}
+          <h1 className="max-w-3xl">
+            <span className="block font-body text-xs font-semibold uppercase tracking-[0.3em] text-gold-deep">
+              Purdue SMIF Team
+            </span>{" "}
+            <span className="mt-4 block font-display text-5xl font-bold md:text-6xl">
+              The people behind the portfolio.
+            </span>
           </h1>
           <p className="mt-6 max-w-2xl text-lg text-muted-foreground">
             {studentCount} students and {facultyCount} faculty advisors working together to manage
@@ -304,7 +359,10 @@ function Team() {
       </section>
 
       {/* Sticky filter bar — chip row works on mobile and desktop. */}
-      <div className="sticky top-14 z-30 border-b border-border bg-background/95 backdrop-blur-md">
+      <div
+        ref={filterBarRef}
+        className="sticky top-14 z-30 border-b border-border bg-background/95 backdrop-blur-md"
+      >
         <div className="container-prose py-3 md:py-4 flex flex-col gap-3">
           <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-4">
             <div className="relative flex-1 md:max-w-md">
@@ -314,7 +372,7 @@ function Team() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Search by name, role, year…"
-                className="w-full border border-border bg-background pl-10 pr-9 py-2 text-sm font-mono placeholder:text-muted-foreground/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:border-ink focus:border-ink transition-colors min-h-11"
+                className="w-full border border-border bg-background pl-10 pr-9 py-2 text-sm font-mono placeholder:text-muted-foreground/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-gold focus-visible:border-ink focus:border-ink transition-colors min-h-11 [&::-webkit-search-cancel-button]:appearance-none"
                 aria-label="Search team members"
               />
               {query && (
@@ -327,7 +385,10 @@ function Team() {
                 </button>
               )}
             </div>
-            <div className="text-[11px] font-mono uppercase tracking-[0.2em] text-muted-foreground whitespace-nowrap md:ml-auto md:text-right">
+            <div
+              aria-live="polite"
+              className="text-[11px] font-mono uppercase tracking-[0.2em] text-muted-foreground whitespace-nowrap md:ml-auto md:text-right"
+            >
               {hasFilter
                 ? `${totalResults} ${totalResults === 1 ? "match" : "matches"}`
                 : `${totalMembers} members`}
@@ -367,21 +428,48 @@ function Team() {
 
       <div ref={gridRef}>
         {totalResults === 0 && (
-          <section className="container-prose py-24 text-center">
-            <p className="font-display text-2xl text-muted-foreground">
-              No members match your search.
-            </p>
-            <button
-              onClick={() => {
-                setQuery("");
-                setGroup("all");
-                setSectorFilter("all");
-                navigate({ search: () => ({}), replace: true });
-              }}
-              className="press mt-6 inline-flex items-center px-4 py-2 text-xs font-semibold uppercase tracking-[0.18em] border border-ink hover:bg-ink hover:text-background cursor-pointer"
-            >
-              Reset filters
-            </button>
+          // Sits right under the filter bar (it used to start below the fold on
+          // a laptop, leaving a blank page with "0 matches" in small type).
+          <section className="container-prose py-12">
+            <div className="border border-dashed border-border bg-card px-6 py-10 text-center">
+              <p className="font-display text-2xl font-bold">No members match</p>
+              <p className="mt-2 text-sm text-muted-foreground">
+                {query ? (
+                  <>
+                    Nobody matches &ldquo;{query}&rdquo;
+                    {group !== "all" || sectorFilter !== "all" ? " in this group" : ""}. Try a first
+                    or last name, a role, or a class year.
+                  </>
+                ) : (
+                  "No members in this group."
+                )}
+              </p>
+              <div className="mt-6 flex flex-wrap justify-center gap-3">
+                {query && (
+                  <button
+                    type="button"
+                    onClick={() => setQuery("")}
+                    className="press inline-flex min-h-11 items-center px-4 text-xs font-semibold uppercase tracking-[0.18em] border border-ink hover:bg-ink hover:text-background"
+                  >
+                    Clear search
+                  </button>
+                )}
+                {(group !== "all" || sectorFilter !== "all") && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setQuery("");
+                      setGroup("all");
+                      setSectorFilter("all");
+                      navigate({ search: () => ({}), replace: true });
+                    }}
+                    className="press inline-flex min-h-11 items-center px-4 text-xs font-semibold uppercase tracking-[0.18em] border border-border hover:border-ink"
+                  >
+                    Show all members
+                  </button>
+                )}
+              </div>
+            </div>
           </section>
         )}
 
@@ -396,7 +484,7 @@ function Team() {
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {filteredBoard.map((m) => (
                 <div key={m.name} className="h-full [&>div]:h-full">
-                  <MemberCard m={m} onSelect={setSelected} />
+                  <MemberCard m={m} onSelect={openPreview} />
                 </div>
               ))}
             </div>
@@ -415,32 +503,65 @@ function Team() {
                 }
               />
               <div className="space-y-16">
-                {filteredSectors.map((team) => (
-                  <div
-                    key={team.name}
-                    id={`sector-${sectorSlug(team.name)}`}
-                    className="scroll-mt-40"
-                  >
-                    <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-border pb-4">
-                      <div>
-                        <h3 className="font-display text-2xl font-bold">{team.name}</h3>
-                        <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-                          {team.description}
-                        </p>
-                      </div>
-                      <span className="text-xs uppercase tracking-[0.18em] text-gold-deep">
-                        {team.members.length} {team.members.length === 1 ? "member" : "members"}
-                      </span>
-                    </div>
-                    <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                      {team.members.map((m) => (
-                        <div key={m.name} className="h-full [&>div]:h-full">
-                          <MemberCard m={m} onSelect={setSelected} />
+                {filteredSectors.map((team) => {
+                  const gridId = `sector-${sectorSlug(team.name)}-members`;
+                  const expanded = !collapseTeams || openTeams.has(team.name);
+                  const count = `${team.members.length} ${
+                    team.members.length === 1 ? "member" : "members"
+                  }`;
+                  return (
+                    <div
+                      key={team.name}
+                      id={`sector-${sectorSlug(team.name)}`}
+                      className="scroll-mt-40"
+                    >
+                      <div className="mb-8 flex flex-wrap items-end justify-between gap-4 border-b border-border pb-4">
+                        <div>
+                          <h3 className="font-display text-2xl font-bold">{team.name}</h3>
+                          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+                            {team.description}
+                          </p>
                         </div>
-                      ))}
+                        <span
+                          className={`text-xs uppercase tracking-[0.18em] text-gold-deep ${
+                            collapseTeams ? "hidden md:inline" : ""
+                          }`}
+                        >
+                          {count}
+                        </span>
+                        {collapseTeams && (
+                          <button
+                            type="button"
+                            aria-expanded={expanded}
+                            aria-controls={gridId}
+                            onClick={() => toggleTeam(team.name)}
+                            className="press inline-flex min-h-11 w-full items-center justify-between gap-2 border border-border bg-background px-4 text-xs font-semibold uppercase tracking-[0.16em] hover:border-ink md:hidden"
+                          >
+                            {expanded ? `Hide ${count}` : `Show ${count}`}
+                            <ChevronDown
+                              aria-hidden="true"
+                              className={`h-4 w-4 transition-transform duration-200 motion-reduce:transition-none ${
+                                expanded ? "rotate-180" : ""
+                              }`}
+                            />
+                          </button>
+                        )}
+                      </div>
+                      <div
+                        id={gridId}
+                        className={`gap-6 sm:grid-cols-2 lg:grid-cols-3 ${
+                          expanded ? "grid" : "hidden md:grid"
+                        }`}
+                      >
+                        {team.members.map((m) => (
+                          <div key={m.name} className="h-full [&>div]:h-full">
+                            <MemberCard m={m} onSelect={openPreview} />
+                          </div>
+                        ))}
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </section>
@@ -457,7 +578,7 @@ function Team() {
             <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
               {filteredFim.map((m) => (
                 <div key={m.name} className="h-full [&>div]:h-full">
-                  <MemberCard m={m} onSelect={setSelected} />
+                  <MemberCard m={m} onSelect={openPreview} />
                 </div>
               ))}
             </div>
@@ -476,7 +597,7 @@ function Team() {
               <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                 {filteredPm.map((m) => (
                   <div key={m.name} className="h-full [&>div]:h-full">
-                    <MemberCard m={m} onSelect={setSelected} />
+                    <MemberCard m={m} onSelect={openPreview} />
                   </div>
                 ))}
               </div>
@@ -496,7 +617,7 @@ function Team() {
               <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                 {filteredFaculty.map((m) => (
                   <div key={m.name} className="h-full [&>div]:h-full">
-                    <MemberCard m={m} onSelect={setSelected} />
+                    <MemberCard m={m} onSelect={openPreview} />
                   </div>
                 ))}
               </div>
@@ -505,7 +626,11 @@ function Team() {
         )}
       </div>
 
-      <MemberDetailSheet member={selected} onClose={() => setSelected(null)} />
+      <MemberDetailSheet
+        member={selected}
+        onClose={() => setSelected(null)}
+        returnFocusTo={previewTrigger}
+      />
     </>
   );
 }

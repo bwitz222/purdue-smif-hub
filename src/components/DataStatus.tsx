@@ -20,7 +20,7 @@ function levelText(f: Freshness): string {
 function Row({ label, f }: { label: string; f: Freshness }) {
   return (
     <div className="border-t border-ink pt-3">
-      <dt className="text-[10px] font-mono uppercase tracking-[0.18em] text-muted-foreground">
+      <dt className="text-[11px] font-mono uppercase tracking-[0.18em] text-muted-foreground">
         {label}
       </dt>
       <dd className="mt-1 font-display text-lg font-bold text-ink">{asOfText(f)}</dd>
@@ -43,6 +43,9 @@ export function DataStatus({ status }: { status: LiveStatus }) {
     ? new Date(status.checkedAt).toLocaleTimeString("en-US", {
         hour: "numeric",
         minute: "2-digit",
+        // Eastern time, the market's clock and the audience's: it used to print
+        // in whatever zone rendered it, which on the server was UTC.
+        timeZone: "America/New_York",
         timeZoneName: "short",
       })
     : null;
@@ -57,7 +60,7 @@ export function DataStatus({ status }: { status: LiveStatus }) {
         <Row label="Risk metrics" f={status.risk} />
         <Row label="Sector weights (SPY)" f={status.weights} />
         <div className="border-t border-ink pt-3">
-          <dt className="text-[10px] font-mono uppercase tracking-[0.18em] text-muted-foreground">
+          <dt className="text-[11px] font-mono uppercase tracking-[0.18em] text-muted-foreground">
             Last checked
           </dt>
           <dd className="mt-1 font-display text-lg font-bold text-ink" aria-live="polite">

@@ -1,10 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { Mail, MapPin, Linkedin, Send } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useServerFn } from "@tanstack/react-start";
-import { socialMeta, canonical, breadcrumbLd, OG_CONTACT } from "@/lib/seo";
+import { socialMeta, canonical, breadcrumbLd, OG_CONTACT, jsonLd } from "@/lib/seo";
 import { submitInquiry } from "@/lib/contact.functions";
-import { TOPICS, validateInquiry, type InquiryErrors } from "@/lib/contact-validation";
+import {
+  CONTACT_ERRORS,
+  TOPICS,
+  validateInquiry,
+  type InquiryErrors,
+} from "@/lib/contact-validation";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
@@ -39,7 +44,7 @@ export const Route = createFileRoute("/contact")({
     scripts: [
       {
         type: "application/ld+json",
-        children: JSON.stringify({
+        children: jsonLd({
           "@context": "https://schema.org",
           "@type": "ContactPage",
           "@id": `${canonical("/contact")}#contactpage`,
@@ -66,6 +71,79 @@ export const Route = createFileRoute("/contact")({
 
 type Notice = { kind: "success" | "error"; text: string } | null;
 
+// Optional Cloudflare Turnstile. With no site key configured, nothing renders and
+// the server skips verification; the honeypot and rate limits still apply.
+const TURNSTILE_SITE_KEY = (import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined)?.trim();
+const TURNSTILE_SRC = "https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit";
+
+type TurnstileApi = {
+  render: (
+    el: HTMLElement,
+    opts: {
+      sitekey: string;
+      callback: (token: string) => void;
+      "expired-callback": () => void;
+      "error-callback": () => void;
+    },
+  ) => string;
+  reset: (id?: string) => void;
+  remove: (id: string) => void;
+};
+
+/** Renders the Turnstile widget, loading its script only on this page. */
+function useTurnstile(siteKey: string | undefined) {
+  const ref = useRef<HTMLDivElement>(null);
+  const widgetId = useRef<string | null>(null);
+  const [token, setToken] = useState("");
+
+  useEffect(() => {
+    if (!siteKey || !ref.current) return;
+    const el = ref.current;
+    let cancelled = false;
+    const mount = () => {
+      const ts = (window as unknown as { turnstile?: TurnstileApi }).turnstile;
+      if (cancelled || !ts || widgetId.current) return;
+      widgetId.current = ts.render(el, {
+        sitekey: siteKey,
+        callback: setToken,
+        "expired-callback": () => setToken(""),
+        "error-callback": () => setToken(""),
+      });
+    };
+    let script = document.querySelector<HTMLScriptElement>(`script[src="${TURNSTILE_SRC}"]`);
+    if (!script) {
+      script = document.createElement("script");
+      script.src = TURNSTILE_SRC;
+      script.async = true;
+      script.defer = true;
+      document.head.appendChild(script);
+    }
+    if ((window as unknown as { turnstile?: TurnstileApi }).turnstile) mount();
+    else script.addEventListener("load", mount, { once: true });
+    return () => {
+      cancelled = true;
+      const ts = (window as unknown as { turnstile?: TurnstileApi }).turnstile;
+      if (ts && widgetId.current) ts.remove(widgetId.current);
+      widgetId.current = null;
+    };
+  }, [siteKey]);
+
+  const reset = () => {
+    setToken("");
+    const ts = (window as unknown as { turnstile?: TurnstileApi }).turnstile;
+    if (ts && widgetId.current) ts.reset(widgetId.current);
+  };
+
+  return { ref, token, reset };
+}
+
+/** Server messages the visitor can act on are shown as-is; anything else is generic. */
+function noticeFor(err: unknown): string {
+  const msg = err instanceof Error ? err.message : "";
+  const known = Object.values(CONTACT_ERRORS) as string[];
+  return known.includes(msg) ? msg : "Couldn't send your message. Please try again.";
+}
+
 function Contact() {
   const [topic, setTopic] = useState<string>("");
   const [name, setName] = useState("");
@@ -76,6 +154,18 @@ function Contact() {
   const [notice, setNotice] = useState<Notice>(null);
   const send = useServerFn(submitInquiry);
   const [submitting, setSubmitting] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const turnstile = useTurnstile(TURNSTILE_SITE_KEY);
+  // Bumped on each failed submit so the focus effect runs even if the same
+  // fields are still invalid.
+  const [failedSubmits, setFailedSubmits] = useState(0);
+
+  // After a failed submit, move focus to the first invalid field so keyboard and
+  // screen-reader users land on the problem instead of staying on the button.
+  useEffect(() => {
+    if (failedSubmits === 0) return;
+    formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [failedSubmits]);
 
   const resetForm = () => {
     setTopic("");
@@ -93,6 +183,7 @@ function Contact() {
     const parsed = validateInquiry({ topic, name, email, message });
     if (!parsed.ok) {
       setErrors(parsed.errors);
+      setFailedSubmits((n) => n + 1);
       return;
     }
 
@@ -100,12 +191,14 @@ function Contact() {
     setSubmitting(true);
     try {
       // The honeypot value rides along; the server drops the message if it is set.
-      await send({ data: { ...parsed.data, company } });
+      await send({ data: { ...parsed.data, company, turnstileToken: turnstile.token } });
       setNotice({ kind: "success", text: "Thanks! We'll reply within 2 business days." });
       resetForm();
+      turnstile.reset();
     } catch (err) {
       console.error("[contact] send error:", err);
-      setNotice({ kind: "error", text: "Couldn't send your message. Please try again." });
+      setNotice({ kind: "error", text: noticeFor(err) });
+      turnstile.reset();
     } finally {
       setSubmitting(false);
     }
@@ -198,6 +291,7 @@ function Contact() {
 
           <Reveal className="lg:col-span-3" delay={0.1}>
             <form
+              ref={formRef}
               onSubmit={handleSubmit}
               noValidate
               className="bg-background border border-border p-8 lg:p-10 space-y-6"
@@ -310,6 +404,8 @@ function Contact() {
                   onChange={(e) => setCompany(e.target.value)}
                 />
               </div>
+
+              {TURNSTILE_SITE_KEY && <div ref={turnstile.ref} className="min-h-[65px]" />}
 
               {notice && (
                 <p

@@ -64,7 +64,7 @@ Real money and a formal process. Analysts join a sector team, publish written re
 
 ## Joining
 
-Applications run each fall and spring semester. The process has four steps: submit the application (a Qualtrics form, about 10 minutes), a coffee chat with current members, a technical interview (a markets question, behavioral, and fit), and a decision, with offers extended within two weeks of interview close.
+Applications run each fall and spring semester. The process has four steps: submit the application (a Qualtrics form, about 10 minutes), a coffee chat with current members, one interview round covering behavioral and technical questions plus a markets question, and a decision, with offers extended within two weeks of interview close.
 
 - Do I need finance experience? No. Every analyst is trained from scratch on financial statement analysis, valuation, and pitch construction. About a third of analysts come from non-business majors.
 - Is SMIF only for finance majors? No. The fund recruits from engineering, computer science, agriculture, science, and the liberal arts.
@@ -84,9 +84,14 @@ Apply and see the current calendar: https://www.purduesmif.org/apply and https:/
 - Sectors: https://www.purduesmif.org/sectors
 - Holdings: https://www.purduesmif.org/holdings
 - Performance: https://www.purduesmif.org/performance
-- Research: https://www.purduesmif.org/research
+- Research (each report also has its own page at /research/<slug>): https://www.purduesmif.org/research
 - Learn: https://www.purduesmif.org/learn
+- Investing glossary: https://www.purduesmif.org/learn/glossary
+- Student managed investment funds explained: https://www.purduesmif.org/student-managed-investment-funds
+- How stock pitches work: https://www.purduesmif.org/stock-pitches
 - Recruiting (calendar and interview preparation): https://www.purduesmif.org/recruiting
+- Technical interview prep: https://www.purduesmif.org/recruiting/technical-interview-prep
+- Behavioral interview prep: https://www.purduesmif.org/recruiting/behavioral-interview-prep
 - Apply: https://www.purduesmif.org/apply
 - Contact: https://www.purduesmif.org/contact
 - Sitemap: https://www.purduesmif.org/sitemap.xml

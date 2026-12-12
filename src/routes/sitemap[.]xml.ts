@@ -56,7 +56,12 @@ export const Route = createFileRoute("/sitemap.xml")({
         // pages share LAST_CONTENT_UPDATE (bumped by hand when copy changes); the
         // two data pages use the date of their data. changefreq and priority are
         // omitted because Google ignores both.
-        const { holdings, performance } = await dataDates();
+        // Both reads degrade on their own: a Supabase outage yields fallback
+        // dates and no publication URLs, never a failed sitemap.
+        const [{ holdings, performance }, publications] = await Promise.all([
+          dataDates(),
+          import("@/lib/publications.server").then((m) => m.publicationSitemapEntries()),
+        ]);
         const staticPaths = [
           "/",
           "/about",
@@ -85,6 +90,11 @@ export const Route = createFileRoute("/sitemap.xml")({
         for (const { slug, member } of memberDirectory) {
           if (!hasIndexableProfile(member)) continue;
           entries.push({ path: `/team/${slug}`, lastmod: LAST_CONTENT_UPDATE });
+        }
+
+        // One page per publication, dated by its publication date.
+        for (const { slug, lastmod } of publications) {
+          entries.push({ path: `/research/${slug}`, lastmod });
         }
 
         return new Response(buildSitemapXml(entries), {

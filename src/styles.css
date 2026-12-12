@@ -1,6 +1,21 @@
 @import "tailwindcss" source(none);
 @source "../src";
 @import "tw-animate-css";
+/* Self-hosted fonts (latin subset, font-display: swap). These replaced two Google
+   Fonts stylesheets that blocked first paint by about 750 ms, and whose
+   display=optional on the display face left some page views in the fallback
+   serif for the whole visit. One @import per weight the site actually renders,
+   so no heading or button is drawn in a synthesized bold. */
+@import "@fontsource/ibm-plex-sans/latin-400.css";
+@import "@fontsource/ibm-plex-sans/latin-400-italic.css";
+@import "@fontsource/ibm-plex-sans/latin-500.css";
+@import "@fontsource/ibm-plex-sans/latin-600.css";
+@import "@fontsource/ibm-plex-sans/latin-700.css";
+@import "@fontsource/cormorant-garamond/latin-600.css";
+@import "@fontsource/cormorant-garamond/latin-700.css";
+@import "@fontsource/ibm-plex-mono/latin-400.css";
+@import "@fontsource/ibm-plex-mono/latin-600.css";
+@import "@fontsource/ibm-plex-mono/latin-700.css";
 
 @theme inline {
   --font-display: "Cormorant Garamond", "Georgia", serif;
@@ -101,6 +116,19 @@
     letter-spacing: -0.02em;
     line-height: 1.05;
     text-wrap: balance;
+  }
+  /* Cormorant Garamond ships old-style figures by default, which made "1" read
+     as "I" and "10" as "IO" in stat bands and team headers, next to lining Plex
+     Mono figures. Force lining figures wherever the display face is used.
+     font-feature-settings rather than font-variant-numeric, because Tailwind's
+     tabular-nums utility rewrites font-variant-numeric and would undo it; the
+     two combine, so tabular-nums still gives tabular lining figures. */
+  h1,
+  h2,
+  h3,
+  h4,
+  .font-display {
+    font-feature-settings: "lnum" 1;
   }
   p {
     text-wrap: pretty;
@@ -435,6 +463,17 @@
      header — don't fold the two together. */
   .section-anchor {
     scroll-margin-top: 5rem;
+  }
+  /* Space between the last section and the (black) footer. A page that already
+     ends on a dark section keeps none, or a 6rem cream band shows between two
+     black blocks. The last section is either a direct child of <main> or one
+     level down, inside the route-transition wrapper. */
+  .page-end {
+    padding-bottom: 6rem;
+  }
+  .page-end:has(> :last-child[class*="bg-ink"]),
+  .page-end:has(> :last-child > :last-child[class*="bg-ink"]) {
+    padding-bottom: 0;
   }
   @media (prefers-reduced-motion: reduce) {
     .animate-fade-up,

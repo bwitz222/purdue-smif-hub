@@ -7,3 +7,5 @@ package-lock.json
 bun.lock
 routeTree.gen.ts
 src/lib/__fixtures__/
+src/integrations/supabase/types.ts
+.vercel

@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState, useMemo } from "react";
 import {
   computeWindowStats,
+  monthRuns,
   WINDOW_MONTHS,
   WINDOW_LABEL,
   type PerfWindow,
@@ -29,6 +30,7 @@ import {
   breadcrumbLd,
   performanceDatasetLd,
   OG_PERFORMANCE,
+  jsonLd,
 } from "@/lib/seo";
 import { Reveal } from "@/components/Reveal";
 import {
@@ -38,6 +40,13 @@ import {
   type PerfKpis,
   type MonthlyPoint,
 } from "@/lib/fund-performance.functions";
+
+/** "2025-02-01" to "2025-02-28": the statement date a monthly row is as of. */
+function monthEnd(month: string): string | null {
+  const m = /^(\d{4})-(\d{2})/.exec(month);
+  if (!m) return null;
+  return new Date(Date.UTC(Number(m[1]), Number(m[2]), 0)).toISOString().slice(0, 10);
+}
 
 export const Route = createFileRoute("/performance")({
   component: Performance,
@@ -75,7 +84,7 @@ export const Route = createFileRoute("/performance")({
         ? [
             {
               type: "application/ld+json",
-              children: JSON.stringify(performanceDatasetLd()),
+              children: jsonLd(performanceDatasetLd(monthEnd(loaderData.monthly.lastMonth))),
             },
           ]
         : []),
@@ -105,13 +114,30 @@ type IncMode = "growth" | "drawdown" | "rolling";
 const fmtPct = (v: number) => `${v > 0 ? "+" : ""}${v.toFixed(1)}%`;
 const fmtMult = (v: number) => `${v.toFixed(2)}×`;
 const fmtPctPlain = (v: number) => `${v.toFixed(1)}%`; // no leading + (vol, tracking error…)
-// A KPI whose window isn't fully populated renders "—" rather than a number
+// A KPI whose window isn't fully populated renders "n/a" rather than a number
 // measuring a shorter period than its label claims.
-const fmtPctOrDash = (v: number | null) => (v === null ? "—" : fmtPct(v));
+const fmtPctOrDash = (v: number | null) => (v === null ? "n/a" : fmtPct(v));
 const fmtRatio = (v: number) => v.toFixed(2); // Sharpe, beta, correlation…
 
-const SMIF_COLOR = "#CEB888";
+// House style A4: on a light plot the fund's line is Aged Gold, which clears the
+// 3:1 non-text contrast minimum (Purdue Gold on White is about 1.9:1 and was
+// failing WCAG 1.4.11). Gold stays as the low-opacity area fill only.
+const SMIF_COLOR = "#7F6335";
+const SMIF_FILL = "#CEB888";
 const BENCH_COLOR = "#6B6860";
+
+/** "Dec 2024 to Feb 2025" / "Mar 2025", for the gap disclosures. */
+function describeRuns(months: string[]): string {
+  return monthRuns(months)
+    .map(([a, b]) => (a === b ? formatMonth(a) : `${formatMonth(a)} to ${formatMonth(b)}`))
+    .join(", ");
+}
+
+/** Shared classes for a chart toggle button. */
+const toggleClass = (active: boolean, activeBg = "bg-ink") =>
+  `press px-2 py-2 text-[11px] sm:px-4 sm:text-xs font-semibold uppercase tracking-wider cursor-pointer text-center ${
+    active ? `${activeBg} text-background` : "bg-background text-ink hover:bg-secondary"
+  }`;
 
 function ChartTooltip({
   active,
@@ -225,6 +251,16 @@ function Performance() {
     };
   }, [monthlyData]);
 
+  // Months with no statement and months bridged at 0%, over the whole record.
+  // Worded from the data, so the disclosure cannot go stale.
+  const gaps = useMemo(() => {
+    const inc = windows.inception;
+    return {
+      missing: inc ? describeRuns(inc.missing_months) : "",
+      bridged: inc ? describeRuns(inc.bridge_months) : "",
+    };
+  }, [windows]);
+
   // Fall back rather than render a window the data cannot support.
   const activeWindow: PerfWindow = windows[perfWindow] ? perfWindow : "inception";
   const windowStats = windows[activeWindow];
@@ -289,10 +325,12 @@ function Performance() {
           sub: "Std. dev × √12",
         },
         {
-          l: "Sharpe Ratio",
+          // Not the same figure as the Sharpe ratio on /holdings, which is the
+          // current book on daily returns over one year against the T-bill yield.
+          l: "Sharpe Ratio · Monthly",
           v: fmtRatio(a.sharpe),
           tone: a.sharpe >= 0 ? "pos" : "neg",
-          sub: "rf 0%",
+          sub: `${activeWindow === "5y" ? "Trailing 5Y" : "Since inception"}, rf 0%`,
         },
         {
           l: "Sortino Ratio",
@@ -410,26 +448,26 @@ function Performance() {
       {/* ── Page header ─────────────────────────────────────────── */}
       <section className="relative bg-ink text-background overflow-hidden">
         <div className="container-prose py-28">
-          <div className="flex items-center gap-3 mb-8">
-            <span className="rule-gold" />
-            <span className="text-xs font-semibold uppercase tracking-[0.32em] text-gold/70">
-              Performance
+          <h1 className="font-display font-bold text-background max-w-3xl">
+            {/* The eyebrow is part of the h1 so the heading names what the page
+                is about, not only the display line under it. */}
+            <span className="mb-8 flex items-center gap-3 font-body text-xs font-semibold uppercase leading-normal tracking-[0.32em] text-gold/70">
+              <span className="rule-gold" aria-hidden="true" />
+              Purdue SMIF performance vs. the S&amp;P 500
             </span>
-          </div>
-          <h1
-            className="font-display font-bold text-background max-w-3xl"
-            style={{ fontSize: "clamp(2.8rem, 6vw, 5.5rem)", lineHeight: "1.02" }}
-          >
-            Benchmarked.
-            <br />
-            Transparent.
-            <br />
-            <span className="text-gold/80">Quarterly.</span>
+            <span
+              className="block"
+              style={{ fontSize: "clamp(2.8rem, 6vw, 5.5rem)", lineHeight: "1.02" }}
+            >
+              Benchmarked. <br />
+              Transparent. <br />
+              <span className="text-gold/80">Quarterly.</span>
+            </span>
           </h1>
           <p className="mt-8 max-w-xl text-on-dark-secondary leading-relaxed text-lg">
-            Measured against the S&amp;P 500 Total Return Index (SPY). The fund was established in
-            1995; the audited monthly series begins October 2013, when it moved to its current
-            custodian.
+            Measured against the S&amp;P 500 Total Return Index, proxied by SPY. The fund was
+            established in 1995; the audited monthly series begins October 2013, when it moved to
+            its current custodian.
             {monthlyData ? "" : allAudited ? "" : " Returns shown are illustrative."}
           </p>
         </div>
@@ -441,13 +479,12 @@ function Performance() {
           <div className="border border-gold/40 bg-secondary/30 p-5 md:p-6 flex items-start gap-4">
             <span className="rule-gold mt-2 shrink-0" aria-hidden="true" />
             <div className="flex-1">
-              <div className="text-[10px] font-mono font-semibold uppercase tracking-[0.28em] text-gold-deep mb-1">
+              <div className="text-[11px] font-mono font-semibold uppercase tracking-[0.28em] text-gold-deep mb-1">
                 Work in progress
               </div>
               <p className="text-sm text-muted-foreground leading-relaxed">
-                This page is being refined. Returns shown are illustrative placeholders pending the
-                next audited reporting cycle; treat them as such until the published annual report
-                goes live.
+                The return series could not be loaded. Returns shown are illustrative placeholders,
+                not the fund's results.
               </p>
             </div>
           </div>
@@ -478,6 +515,16 @@ function Performance() {
             </div>
           ))}
         </Reveal>
+        {monthlyData && (
+          <p className="-mt-8 text-xs text-muted-foreground">
+            As of {formatMonth(monthlyData.lastMonth)} month-end. 1Y and 5Y are trailing calendar
+            windows ending that month; annualized figures use months with a reported return.
+            {gaps.missing && <> No statements for {gaps.missing}; those months are excluded.</>}
+            {gaps.bridged && (
+              <> Custodian-transition months ({gaps.bridged}) are bridged at 0% and excluded.</>
+            )}
+          </p>
+        )}
 
         {/* ── Measurement window ────────────────────────────────── */}
         {/* Governs the analytics block and the monthly chart below it. Both
@@ -487,7 +534,7 @@ function Performance() {
             would be nothing to switch between. */}
         {monthlyData && windows["5y"] && (
           <Reveal className="flex flex-wrap items-center gap-x-4 gap-y-2" delay={0.01}>
-            <span className="text-[10px] font-mono uppercase tracking-[0.22em] text-muted-foreground">
+            <span className="text-[11px] font-mono uppercase tracking-[0.22em] text-muted-foreground">
               Measurement window
             </span>
             <div
@@ -503,6 +550,7 @@ function Performance() {
               ).map((b) => (
                 <button
                   key={b.k}
+                  type="button"
                   onClick={() => setPerfWindow(b.k)}
                   aria-pressed={activeWindow === b.k}
                   className={`press px-4 py-2 text-xs font-semibold uppercase tracking-wider cursor-pointer ${
@@ -516,7 +564,7 @@ function Performance() {
               ))}
             </div>
             <span className="text-xs text-muted-foreground">
-              Applies to the analytics and monthly chart below. The annual table and the 1Y / 5Y /
+              Applies to the analytics and monthly chart below. The annual table and the 1Y, 5Y and
               inception cards above are unaffected.
             </span>
           </Reveal>
@@ -529,20 +577,22 @@ function Performance() {
               <h2 className="font-display text-2xl font-bold text-ink md:text-3xl">
                 Risk &amp; return analytics
               </h2>
-              <span className="text-[10px] font-mono uppercase tracking-[0.22em] text-muted-foreground whitespace-nowrap">
+              <span className="text-[11px] font-mono uppercase tracking-[0.22em] text-muted-foreground whitespace-nowrap">
                 {a.observations} mo · monthly basis
               </span>
             </div>
-            <div className="grid gap-px bg-border sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid gap-px bg-border grid-cols-2 lg:grid-cols-4">
               {analyticsPrimary.map(({ l, v, tone, sub }) => (
                 <div
                   key={l}
-                  className="bg-card p-6 flex flex-col gap-1 border border-border hover-raise"
+                  className="bg-card p-4 sm:p-6 flex flex-col gap-1 border border-border hover-raise"
                 >
-                  <div className="text-xs uppercase tracking-[0.18em] text-muted-foreground">
+                  <div className="text-[11px] sm:text-xs uppercase tracking-[0.14em] sm:tracking-[0.18em] text-muted-foreground">
                     {l}
                   </div>
-                  <div className={`font-display text-3xl font-bold mt-1 ${toneClass(tone)}`}>
+                  <div
+                    className={`font-display text-2xl sm:text-3xl font-bold mt-1 ${toneClass(tone)}`}
+                  >
                     {v}
                   </div>
                   <div className="text-[11px] text-muted-foreground font-mono">{sub}</div>
@@ -555,7 +605,7 @@ function Performance() {
                   key={l}
                   className="bg-card px-6 py-5 flex flex-col gap-0.5 border border-border hover-raise"
                 >
-                  <div className="text-[10px] uppercase tracking-[0.18em] text-muted-foreground">
+                  <div className="text-[11px] uppercase tracking-[0.18em] text-muted-foreground">
                     {l}
                   </div>
                   <div className={`font-display text-xl font-bold ${toneClass(tone)}`}>{v}</div>
@@ -563,11 +613,15 @@ function Performance() {
               ))}
             </div>
             <p className="text-xs text-muted-foreground">
-              Computed from monthly SMIF and S&amp;P 500 total-return (SPY) returns since{" "}
-              {formatMonth(windowStartMonth)}
-              {activeWindow === "5y" ? " (trailing 5 years)" : " (inception)"}, excluding
-              custodian-transition bridge months. Sharpe and Sortino assume a 0% risk-free rate;
-              alpha, beta, and correlation are measured against the S&amp;P 500 total-return index.
+              Computed from monthly SMIF returns and S&amp;P 500 total returns (proxied by SPY)
+              since {formatMonth(windowStartMonth)}
+              {activeWindow === "5y" && windowStats
+                ? ` (trailing ${windowStats.calendar_months} calendar months)`
+                : " (inception)"}
+              , annualized over the {windowStats?.measured_months ?? a.observations} months with a
+              reported return. Months with no statement and custodian-transition bridge months are
+              excluded. Sharpe and Sortino assume a 0% risk-free rate; alpha, beta, and correlation
+              are measured against the S&amp;P 500 total-return index.
             </p>
           </Reveal>
         )}
@@ -586,7 +640,11 @@ function Performance() {
               </div>
 
               <div className="flex flex-wrap gap-2">
-                <div className="inline-flex border border-border" role="group">
+                <div
+                  className="grid w-full grid-cols-3 border border-border sm:inline-flex sm:w-auto"
+                  role="group"
+                  aria-label="Monthly chart measure"
+                >
                   {(
                     [
                       { k: "growth", label: "Growth of $1" },
@@ -596,19 +654,21 @@ function Performance() {
                   ).map((b) => (
                     <button
                       key={b.k}
+                      type="button"
                       onClick={() => setIncMode(b.k)}
-                      className={`press px-4 py-2 text-xs font-semibold uppercase tracking-wider cursor-pointer ${
-                        incMode === b.k
-                          ? "bg-ink text-background"
-                          : "bg-background text-ink hover:bg-secondary"
-                      }`}
+                      aria-pressed={incMode === b.k}
+                      className={toggleClass(incMode === b.k)}
                     >
                       {b.label}
                     </button>
                   ))}
                 </div>
 
-                <div className="inline-flex border border-border" role="group">
+                <div
+                  className="grid w-full grid-cols-3 border border-border sm:inline-flex sm:w-auto"
+                  role="group"
+                  aria-label="Monthly chart series"
+                >
                   {(
                     [
                       { k: "both", label: "Both" },
@@ -618,12 +678,10 @@ function Performance() {
                   ).map((b) => (
                     <button
                       key={b.k}
+                      type="button"
                       onClick={() => setIncSeries(b.k)}
-                      className={`press px-4 py-2 text-xs font-semibold uppercase tracking-wider cursor-pointer ${
-                        incSeries === b.k
-                          ? "bg-gold-deep text-background"
-                          : "bg-background text-ink hover:bg-secondary"
-                      }`}
+                      aria-pressed={incSeries === b.k}
+                      className={toggleClass(incSeries === b.k, "bg-gold-deep")}
                     >
                       {b.label}
                     </button>
@@ -641,8 +699,8 @@ function Performance() {
                   >
                     <defs>
                       <linearGradient id="smifGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor={SMIF_COLOR} stopOpacity={0.35} />
-                        <stop offset="100%" stopColor={SMIF_COLOR} stopOpacity={0} />
+                        <stop offset="0%" stopColor={SMIF_FILL} stopOpacity={0.35} />
+                        <stop offset="100%" stopColor={SMIF_FILL} stopOpacity={0} />
                       </linearGradient>
                       <linearGradient id="benchGrad" x1="0" y1="0" x2="0" y2="1">
                         <stop offset="0%" stopColor={BENCH_COLOR} stopOpacity={0.18} />
@@ -668,7 +726,7 @@ function Performance() {
                       tickFormatter={(v) => `${v.toFixed(1)}×`}
                     />
                     <Tooltip
-                      cursor={{ stroke: "#CEB888", strokeDasharray: "4 4", strokeWidth: 1 }}
+                      cursor={{ stroke: BENCH_COLOR, strokeDasharray: "4 4", strokeWidth: 1 }}
                       content={<MonthlyTooltip mode={incMode} />}
                     />
                     <Legend
@@ -722,7 +780,7 @@ function Performance() {
                     />
                     <ReferenceLine y={0} stroke="#E0DDD5" strokeWidth={1} />
                     <Tooltip
-                      cursor={{ stroke: "#CEB888", strokeDasharray: "4 4", strokeWidth: 1 }}
+                      cursor={{ stroke: BENCH_COLOR, strokeDasharray: "4 4", strokeWidth: 1 }}
                       content={<MonthlyTooltip mode={incMode} />}
                     />
                     <Legend
@@ -757,9 +815,12 @@ function Performance() {
 
             <p className="text-xs text-muted-foreground mt-6">
               SMIF returns derived from monthly custodian statements (Modified Dietz for months with
-              external cash flows). S&P 500 benchmark is SPY adjusted close (total return, includes
-              reinvested dividends). Custodian-transition months (Nov 2024, Mar 2025) bridged at 0%
-              return.
+              external cash flows). S&amp;P 500 benchmark is SPY adjusted close (total return,
+              includes reinvested dividends).
+              {gaps.bridged && (
+                <> Custodian-transition months ({gaps.bridged}) bridged at 0% return.</>
+              )}
+              {gaps.missing && <> No statements for {gaps.missing}; the line joins across them.</>}
             </p>
           </Reveal>
         )}
@@ -777,7 +838,11 @@ function Performance() {
             </div>
 
             <div className="flex flex-wrap gap-2">
-              <div className="inline-flex border border-border" role="group">
+              <div
+                className="inline-flex border border-border"
+                role="group"
+                aria-label="Annual chart measure"
+              >
                 {(
                   [
                     { k: "cumulative", label: "Cumulative" },
@@ -786,19 +851,21 @@ function Performance() {
                 ).map((b) => (
                   <button
                     key={b.k}
+                    type="button"
                     onClick={() => setMode(b.k)}
-                    className={`press px-4 py-2 text-xs font-semibold uppercase tracking-wider cursor-pointer ${
-                      mode === b.k
-                        ? "bg-ink text-background"
-                        : "bg-background text-ink hover:bg-secondary"
-                    }`}
+                    aria-pressed={mode === b.k}
+                    className={toggleClass(mode === b.k)}
                   >
                     {b.label}
                   </button>
                 ))}
               </div>
 
-              <div className="inline-flex border border-border" role="group">
+              <div
+                className="inline-flex border border-border"
+                role="group"
+                aria-label="Annual chart series"
+              >
                 {(
                   [
                     { k: "both", label: "Both" },
@@ -808,12 +875,10 @@ function Performance() {
                 ).map((b) => (
                   <button
                     key={b.k}
+                    type="button"
                     onClick={() => setSeries(b.k)}
-                    className={`press px-4 py-2 text-xs font-semibold uppercase tracking-wider cursor-pointer ${
-                      series === b.k
-                        ? "bg-gold-deep text-background"
-                        : "bg-background text-ink hover:bg-secondary"
-                    }`}
+                    aria-pressed={series === b.k}
+                    className={toggleClass(series === b.k, "bg-gold-deep")}
                   >
                     {b.label}
                   </button>
@@ -845,16 +910,18 @@ function Performance() {
                 />
                 {mode === "annual" && <ReferenceLine y={0} stroke="#E0DDD5" strokeWidth={1} />}
                 <Tooltip
-                  cursor={{ stroke: "#CEB888", strokeDasharray: "4 4", strokeWidth: 1 }}
+                  cursor={{ stroke: BENCH_COLOR, strokeDasharray: "4 4", strokeWidth: 1 }}
                   content={<ChartTooltip mode={mode} />}
                 />
                 <Legend
                   iconType="circle"
                   wrapperStyle={{ fontSize: 11, paddingTop: 16, fontFamily: "IBM Plex Mono" }}
                 />
+                {/* Linear, not monotone: a smoothed curve between yearly points draws an
+                    intra-year path the fund never took. */}
                 {showSmif && (
                   <Line
-                    type="monotone"
+                    type="linear"
                     dataKey="smif"
                     name="SMIF"
                     stroke={SMIF_COLOR}
@@ -865,7 +932,7 @@ function Performance() {
                 )}
                 {showBench && (
                   <Line
-                    type="monotone"
+                    type="linear"
                     dataKey="bench"
                     name="S&P 500 TR"
                     stroke={BENCH_COLOR}
@@ -881,64 +948,71 @@ function Performance() {
         </Reveal>
 
         {/* ── Annual returns table ───────────────────────────────── */}
-        <Reveal className="overflow-x-auto border border-border">
-          <table className="w-full min-w-[520px] text-left">
-            <thead className="bg-ink text-background">
-              <tr>
-                <th className="px-3 py-3 md:px-6 md:py-4 text-xs font-semibold uppercase tracking-wider">
-                  Year
-                </th>
-                <th className="px-3 py-3 md:px-6 md:py-4 text-xs font-semibold uppercase tracking-wider text-right">
-                  SMIF
-                </th>
-                <th className="px-3 py-3 md:px-6 md:py-4 text-xs font-semibold uppercase tracking-wider text-right">
-                  S&P 500 TR
-                </th>
-                <th className="px-3 py-3 md:px-6 md:py-4 text-xs font-semibold uppercase tracking-wider text-right">
-                  Spread
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {tableRows.map((r, idx) => {
-                const spread = r.smif_return - r.bench_return;
-                return (
-                  <tr
-                    key={r.year}
-                    className={`border-t border-border hover:bg-secondary/50 transition-colors duration-150 ${idx % 2 !== 0 ? "bg-secondary/20" : ""}`}
-                  >
-                    <td className="px-3 py-4 md:px-6 md:py-5 font-display font-bold text-ink">
-                      {r.year}
-                    </td>
-                    <td
-                      className={`px-3 py-4 md:px-6 md:py-5 font-mono text-right font-medium ${r.smif_return >= 0 ? "text-gain" : "text-loss"}`}
+        <Reveal className="border border-border">
+          <div
+            className="overflow-x-auto"
+            tabIndex={0}
+            role="region"
+            aria-label="Annual returns, SMIF vs. the S&P 500 total return"
+          >
+            <table className="w-full text-left text-sm md:text-base">
+              <thead className="bg-ink text-background">
+                <tr>
+                  <th className="px-2 py-3 sm:px-3 md:px-6 md:py-4 text-[11px] sm:text-xs font-semibold uppercase tracking-wide sm:tracking-wider">
+                    Year
+                  </th>
+                  <th className="px-2 py-3 sm:px-3 md:px-6 md:py-4 text-[11px] sm:text-xs font-semibold uppercase tracking-wide sm:tracking-wider text-right">
+                    SMIF
+                  </th>
+                  <th className="px-2 py-3 sm:px-3 md:px-6 md:py-4 text-[11px] sm:text-xs font-semibold uppercase tracking-wide sm:tracking-wider text-right">
+                    S&P 500 TR
+                  </th>
+                  <th className="px-2 py-3 sm:px-3 md:px-6 md:py-4 text-[11px] sm:text-xs font-semibold uppercase tracking-wide sm:tracking-wider text-right">
+                    Spread
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {tableRows.map((r, idx) => {
+                  const spread = r.smif_return - r.bench_return;
+                  return (
+                    <tr
+                      key={r.year}
+                      className={`border-t border-border hover:bg-secondary/50 transition-colors duration-150 ${idx % 2 !== 0 ? "bg-secondary/20" : ""}`}
                     >
-                      <span className="inline-flex items-center justify-end gap-1">
-                        {r.smif_return >= 0 ? (
-                          <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
-                        ) : (
-                          <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-                        )}
-                        {fmtPct(r.smif_return)}
-                      </span>
-                    </td>
-                    <td className="px-3 py-4 md:px-6 md:py-5 font-mono text-right text-muted-foreground">
-                      {fmtPct(r.bench_return)}
-                    </td>
-                    <td
-                      className={`px-3 py-4 md:px-6 md:py-5 font-mono text-right font-semibold ${spread >= 0 ? "text-gain" : "text-loss"}`}
-                    >
-                      {fmtPct(spread)}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                      <td className="px-2 py-4 sm:px-3 md:px-6 md:py-5 font-display font-bold text-ink">
+                        {r.year}
+                      </td>
+                      <td
+                        className={`px-3 py-4 md:px-6 md:py-5 font-mono text-right font-medium ${r.smif_return >= 0 ? "text-gain" : "text-loss"}`}
+                      >
+                        <span className="inline-flex items-center justify-end gap-1">
+                          {r.smif_return >= 0 ? (
+                            <ArrowUp className="h-3.5 w-3.5" aria-hidden="true" />
+                          ) : (
+                            <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                          )}
+                          {fmtPct(r.smif_return)}
+                        </span>
+                      </td>
+                      <td className="px-2 py-4 sm:px-3 md:px-6 md:py-5 font-mono text-right text-muted-foreground">
+                        {fmtPct(r.bench_return)}
+                      </td>
+                      <td
+                        className={`px-3 py-4 md:px-6 md:py-5 font-mono text-right font-semibold ${spread >= 0 ? "text-gain" : "text-loss"}`}
+                      >
+                        {fmtPct(spread)}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
         </Reveal>
 
         <div className="border-t border-border pt-6 pb-8 mt-4 space-y-2 text-xs text-muted-foreground max-w-3xl">
-          <div className="text-[10px] font-mono font-semibold uppercase tracking-[0.28em] text-muted-foreground">
+          <div className="text-[11px] font-mono font-semibold uppercase tracking-[0.28em] text-muted-foreground">
             Methodology &amp; disclaimer
           </div>
           <p>
@@ -949,7 +1023,8 @@ function Performance() {
           <p>
             <span className="font-semibold text-foreground">Methodology:</span> monthly returns are
             computed on a Modified Dietz basis to account for intra-month contributions and
-            withdrawals. The benchmark is the S&amp;P 500 Total Return (SPY, dividends reinvested).
+            withdrawals. The benchmark is the S&amp;P 500 Total Return Index, proxied by SPY with
+            dividends reinvested.
           </p>
           <p>
             <span className="font-semibold text-foreground">Measurement window:</span> the risk and
@@ -961,9 +1036,8 @@ function Performance() {
             series.
           </p>
           <p>
-            Past performance does not guarantee future results.
-            {monthlyData ? "" : allAudited ? "" : " Figures shown for illustrative purposes;"} see
-            the latest annual report for audited figures.
+            Past performance is not indicative of future results.
+            {monthlyData || allAudited ? "" : " Figures shown are illustrative placeholders."}
           </p>
         </div>
       </section>

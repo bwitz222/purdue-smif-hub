@@ -288,7 +288,7 @@ try {
     );
     const [download] = await Promise.all([
       page.waitForEvent("download", { timeout: 10_000 }).catch(() => null),
-      page.locator('button:has-text("Download all events")').click(),
+      page.locator('button:has-text("(.ics)")').click(),
     ]);
     record(
       "/recruiting .ics downloads",

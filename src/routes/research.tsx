@@ -1,10 +1,10 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
 import { ArrowUpRight, Download, ExternalLink, Rss, Search } from "lucide-react";
-import { socialMeta, canonical, breadcrumbLd, OG_RESEARCH, PAGE_META } from "@/lib/seo";
+import { socialMeta, canonical, breadcrumbLd, OG_RESEARCH, PAGE_META, jsonLd } from "@/lib/seo";
 import { getPublications, type PublicationRow } from "@/lib/publications.functions";
 import { findMemberBySlug, memberSlug } from "@/data/team";
-import { SERIES_LABEL } from "@/lib/publication-series";
+import { SERIES_LABEL, formatLabel } from "@/lib/publication-series";
 
 const SUBSTACK_URL = "https://purduesmif.substack.com";
 
@@ -20,14 +20,15 @@ type SortKey = "newest" | "oldest" | "title";
 const SERIES: {
   value: Category;
   label: string;
-  cadence: string;
+  /** How often the series publishes. Omitted where the record doesn't support a claim. */
+  cadence?: string;
   byline: string;
   description: string;
 }[] = [
   {
     value: "macro",
     label: SERIES_LABEL.macro,
-    cadence: "Biweekly",
+    // No cadence: the series was billed "Biweekly" while issues ran weeks apart.
     byline: "Fixed Income & Macro team",
     description:
       "Rates, inflation, the Fed, and cross-asset moves, with a dated call on each and what would prove us wrong.",
@@ -74,7 +75,7 @@ const isCategory = (v: unknown): v is Category =>
 type ResearchSearch = { series?: Category; q?: string };
 
 export const Route = createFileRoute("/research")({
-  // SSR loader — the publications list is fetched on the server so the
+  // SSR loader: the publications list is fetched on the server so the
   // page renders fully-formed HTML (no client-side loading spinner, fully
   // indexable by crawlers). Client-side search/sort still operate on the
   // returned array.
@@ -89,7 +90,7 @@ export const Route = createFileRoute("/research")({
     const url = canonical("/research");
 
     // The publication library is the fund's actual research corpus, and it
-    // was previously invisible as content — the route emitted only a
+    // was previously invisible as content: the route emitted only a
     // breadcrumb, so a crawler saw a page of links with no indication that
     // each one is a dated, authored report. CollectionPage + one Report per
     // publication makes the corpus itself addressable.
@@ -98,7 +99,7 @@ export const Route = createFileRoute("/research")({
     // publications table is, and grows without another code change.
     const collectionLd = {
       type: "application/ld+json",
-      children: JSON.stringify({
+      children: jsonLd({
         "@context": "https://schema.org",
         "@type": "CollectionPage",
         "@id": `${url}#library`,
@@ -117,11 +118,11 @@ export const Route = createFileRoute("/research")({
               position: i + 1,
               item: {
                 "@type": "Report",
-                "@id": `${url}#pub-${p.id}`,
+                "@id": `${canonical(`/research/${p.slug}`)}#report`,
                 name: p.title,
                 ...(p.description && { description: p.description }),
                 datePublished: p.created_at,
-                url: p.url,
+                url: canonical(`/research/${p.slug}`),
                 ...(p.mime_type && { encodingFormat: p.mime_type }),
                 genre: SERIES_BY_VALUE[p.category]?.label ?? "Report",
                 ...(p.ticker && { about: { "@type": "Corporation", tickerSymbol: p.ticker } }),
@@ -150,8 +151,7 @@ export const Route = createFileRoute("/research")({
         },
         ...socialMeta({
           title: "Research | Purdue SMIF",
-          description:
-            "Read SMIF's biweekly Macro Brief, stock pitch decks, equity research, and reports.",
+          description: "Read SMIF's Macro Brief, stock pitch decks, equity research, and reports.",
           url,
           image: OG_RESEARCH,
         }),
@@ -170,19 +170,6 @@ const fmtDate = (iso: string, opts: Intl.DateTimeFormatOptions) =>
 const longDate = (iso: string) => fmtDate(iso, { month: "long", day: "numeric", year: "numeric" });
 const shortDate = (iso: string) => fmtDate(iso, { month: "short", day: "numeric" });
 const yearOf = (iso: string) => new Date(iso).getUTCFullYear();
-
-function formatBytes(bytes: number | null) {
-  if (!bytes) return "";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function formatLabel(pub: PublicationRow) {
-  const ext = pub.file_name.split(".").pop()?.toUpperCase();
-  const size = formatBytes(pub.file_size);
-  return [ext, size].filter(Boolean).join(" · ");
-}
 
 const byNewest = (a: PublicationRow, b: PublicationRow) =>
   +new Date(b.created_at) - +new Date(a.created_at);
@@ -239,19 +226,37 @@ function Research() {
 
   const countFor = (c: Category) => pubs.filter((p) => p.category === c).length;
   const activeSeries = active === "all" ? null : SERIES_BY_VALUE[active];
+  // Only series with something in them get a card and a filter chip. Three of
+  // five cards used to read "Coming soon", which made the library look empty;
+  // the rest are named once, in a line under the cards.
+  const published = SERIES.filter((s) => countFor(s.value) > 0);
+  const upcoming = SERIES.filter((s) => countFor(s.value) === 0);
+  const chips = SERIES.filter((s) => countFor(s.value) > 0 || s.value === active);
+  const LG_COLS = [
+    "",
+    "lg:grid-cols-1",
+    "lg:grid-cols-2",
+    "lg:grid-cols-3",
+    "lg:grid-cols-4",
+    "lg:grid-cols-5",
+  ];
 
   return (
     <>
       {/* ── Masthead ─────────────────────────────────────────────── */}
       <section className="border-b border-border bg-secondary/40">
         <div className="container-prose py-20 md:py-24">
-          <span className="text-xs font-semibold uppercase tracking-[0.3em] text-gold-deep">
-            Research
-          </span>
-          <div className="mt-4 grid gap-10 md:grid-cols-[1fr_auto] md:items-end">
+          <div className="grid gap-10 md:grid-cols-[1fr_auto] md:items-end">
             <div>
-              <h1 className="font-display text-5xl font-bold md:text-6xl max-w-3xl">
-                What the fund is thinking.
+              {/* The eyebrow sits inside the h1 so the heading names the page's
+                  subject for search; the display line stays the headline. */}
+              <h1 className="max-w-3xl">
+                <span className="block font-body text-xs font-semibold uppercase tracking-[0.3em] text-gold-deep">
+                  Purdue SMIF research
+                </span>
+                <span className="mt-4 block font-display text-5xl font-bold md:text-6xl">
+                  What the fund is thinking.
+                </span>
               </h1>
               <p className="mt-6 max-w-2xl text-lg text-muted-foreground">
                 Macro views, single-name research, and our letters to stakeholders, written by SMIF
@@ -294,50 +299,61 @@ function Research() {
         >
           Series
         </h2>
-        <ul className="mt-5 grid gap-px border border-border bg-border sm:grid-cols-2 lg:grid-cols-5">
-          {SERIES.map((s) => {
-            const n = countFor(s.value);
-            const isActive = active === s.value;
-            return (
-              <li
-                key={s.value}
-                // Five series: the odd card spans the row at two columns.
-                className="bg-background sm:last:col-span-2 lg:last:col-span-1"
-              >
-                <button
-                  type="button"
-                  aria-pressed={isActive}
-                  onClick={() => {
-                    selectSeries(isActive ? "all" : s.value);
-                    document
-                      .getElementById("library")
-                      ?.scrollIntoView({ behavior: "smooth", block: "start" });
-                  }}
-                  className={`group flex h-full w-full flex-col p-6 text-left transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold ${
-                    isActive ? "bg-secondary" : "hover:bg-secondary/50"
-                  }`}
+        {published.length > 0 && (
+          <ul
+            className={`mt-5 grid gap-px border border-border bg-border ${published.length > 1 ? "sm:grid-cols-2" : ""} ${LG_COLS[published.length]}`}
+          >
+            {published.map((s) => {
+              const n = countFor(s.value);
+              const isActive = active === s.value;
+              return (
+                <li
+                  key={s.value}
+                  // An odd count leaves one card alone on the last two-column
+                  // row; it spans the row there.
+                  className={`bg-background ${published.length % 2 === 1 && published.length > 1 ? "sm:last:col-span-2 lg:last:col-span-1" : ""}`}
                 >
-                  <span className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold-deep">
-                    {s.cadence}
-                  </span>
-                  <span className="mt-2 font-display text-xl font-bold leading-tight">
-                    {s.label}
-                  </span>
-                  <span className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                    {s.description}
-                  </span>
-                  <span className="mt-auto flex items-center justify-between pt-5 font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
-                    {n === 0 ? "Coming soon" : `${n} ${n === 1 ? "issue" : "issues"}`}
-                    <ArrowUpRight
-                      className="h-3.5 w-3.5 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
-                      aria-hidden="true"
-                    />
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+                  <button
+                    type="button"
+                    aria-pressed={isActive}
+                    onClick={() => {
+                      selectSeries(isActive ? "all" : s.value);
+                      document
+                        .getElementById("library")
+                        ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                    }}
+                    className={`group flex h-full w-full flex-col p-6 text-left transition-colors duration-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-gold ${
+                      isActive ? "bg-secondary" : "hover:bg-secondary/50"
+                    }`}
+                  >
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold-deep">
+                      {s.cadence ?? s.byline}
+                    </span>
+                    <span className="mt-2 font-display text-xl font-bold leading-tight">
+                      {s.label}
+                    </span>
+                    <span className="mt-2 text-sm leading-relaxed text-muted-foreground">
+                      {s.description}
+                    </span>
+                    <span className="mt-auto flex items-center justify-between pt-5 font-mono text-[11px] uppercase tracking-[0.14em] text-muted-foreground">
+                      {`${n} ${n === 1 ? "issue" : "issues"}`}
+                      <ArrowUpRight
+                        className="h-3.5 w-3.5 transition-transform duration-200 group-hover:-translate-y-0.5 group-hover:translate-x-0.5"
+                        aria-hidden="true"
+                      />
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        {upcoming.length > 0 && (
+          <p className="mt-4 text-sm text-muted-foreground">
+            {published.length > 0 ? "Also coming to the library: " : "Coming to the library: "}
+            {upcoming.map((s) => s.label).join(", ")}.
+          </p>
+        )}
       </section>
 
       {/* ── Library ──────────────────────────────────────────────── */}
@@ -353,7 +369,7 @@ function Research() {
             </h2>
             <p className="mt-1 text-sm text-muted-foreground">
               {activeSeries
-                ? `${activeSeries.byline} · ${activeSeries.cadence}`
+                ? [activeSeries.byline, activeSeries.cadence].filter(Boolean).join(" · ")
                 : "Every publication, newest first."}
             </p>
           </div>
@@ -395,7 +411,7 @@ function Research() {
           aria-label="Filter publications by series"
           className="-mx-4 mt-6 flex gap-2 overflow-x-auto px-4 scrollbar-hide md:mx-0 md:flex-wrap md:overflow-visible md:px-0"
         >
-          {[{ value: "all" as const, label: "All" }, ...SERIES].map((o) => {
+          {[{ value: "all" as const, label: "All" }, ...chips].map((o) => {
             const isActive = active === o.value;
             return (
               <button
@@ -480,7 +496,7 @@ function FeaturedPublication({ pub }: { pub: PublicationRow }) {
       <div className="relative flex flex-col justify-between gap-10 bg-ink p-8 text-background md:p-10">
         <span aria-hidden="true" className="absolute inset-x-0 top-0 h-0.5 bg-gradient-gold" />
         <div>
-          <span className="text-[10px] font-semibold uppercase tracking-[0.28em] text-gold">
+          <span className="text-[11px] font-semibold uppercase tracking-[0.28em] text-gold">
             {series?.label ?? "Report"}
           </span>
           {pub.ticker ? (
@@ -508,7 +524,15 @@ function FeaturedPublication({ pub }: { pub: PublicationRow }) {
         </div>
       </div>
       <div className="flex flex-col p-8 md:p-10">
-        <h3 className="font-display text-3xl font-bold leading-tight md:text-4xl">{pub.title}</h3>
+        <h3 className="font-display text-3xl font-bold leading-tight md:text-4xl">
+          <Link
+            to="/research/$slug"
+            params={{ slug: pub.slug }}
+            className="link-underline hover:text-gold-deep"
+          >
+            {pub.title}
+          </Link>
+        </h3>
         {pub.description && (
           <p className="mt-4 text-base leading-relaxed text-muted-foreground">{pub.description}</p>
         )}
@@ -559,19 +583,18 @@ function PublicationRowItem({ pub, showSeries }: { pub: PublicationRow; showSeri
       </div>
       <div className="min-w-0">
         {eyebrow.length > 0 && (
-          <div className="text-[10px] font-semibold uppercase tracking-[0.2em] text-gold-deep">
+          <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gold-deep">
             {eyebrow.join(" · ")}
           </div>
         )}
         <h4 className="mt-1 font-display text-xl font-bold leading-snug">
-          <a
-            href={pub.url}
-            target="_blank"
-            rel="noreferrer"
+          <Link
+            to="/research/$slug"
+            params={{ slug: pub.slug }}
             className="link-underline hover:text-gold-deep"
           >
             {pub.title}
-          </a>
+          </Link>
         </h4>
         {pub.description && (
           <p className="mt-2 max-w-3xl text-sm leading-relaxed text-muted-foreground">
@@ -589,7 +612,9 @@ function PublicationRowItem({ pub, showSeries }: { pub: PublicationRow; showSeri
           href={pub.url}
           target="_blank"
           rel="noreferrer"
-          aria-label={`Download ${pub.title}`}
+          // The accessible name starts with the visible word "Open" (WCAG 2.5.3,
+          // label in name); "Download ..." failed axe on every row.
+          aria-label={`Open ${pub.title}${formatLabel(pub) ? ` (${formatLabel(pub)})` : ""}`}
           className="inline-flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-foreground hover:text-gold-deep"
         >
           <Download className="h-3.5 w-3.5" aria-hidden="true" /> Open
@@ -616,7 +641,7 @@ function EmptyState({ series, query }: { series: (typeof SERIES)[number] | null;
       support: "Each deck is posted once the fund has voted on the idea.",
     },
     macro: {
-      headline: "The next Macro Brief publishes here every other week.",
+      headline: "The next Macro Brief publishes here.",
       support: "Follow along on Substack between issues.",
     },
     equity_research: {
@@ -624,7 +649,7 @@ function EmptyState({ series, query }: { series: (typeof SERIES)[number] | null;
       support: "Follow interim writeups on Substack while the next cycle wraps.",
     },
     semester: {
-      headline: "The next semester letter publishes December 2026.",
+      headline: "The next semester letter publishes here after the term closes.",
       support:
         "End-of-term performance and attribution reviews will land here after each semester closes.",
     },
@@ -640,7 +665,7 @@ function EmptyState({ series, query }: { series: (typeof SERIES)[number] | null;
   return (
     <div className="relative border border-border bg-secondary/30 p-12 text-center md:p-16">
       <span aria-hidden="true" className="absolute inset-x-0 top-0 h-0.5 bg-gradient-gold" />
-      <span className="text-[10px] font-semibold uppercase tracking-[0.28em] text-gold-deep">
+      <span className="text-[11px] font-semibold uppercase tracking-[0.28em] text-gold-deep">
         {series ? `${series.label} · Coming soon` : "Coming soon"}
       </span>
       <h3 className="mx-auto mt-4 max-w-xl font-display text-2xl font-bold leading-tight text-ink md:text-3xl">

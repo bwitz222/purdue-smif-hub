@@ -15,6 +15,9 @@
  *
  * Categories: macro | pitch | equity_research | semester | annual
  * Add --dry-run to print what would be posted without touching anything.
+ * Files over 5 MB are refused unless you add --force: compress them first (a
+ * deck exported with images at 150 dpi is usually well under 5 MB; the first four
+ * Macro Briefs were 12 to 38 MB, a long wait on a phone).
  *
  * Needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (from the environment or
  * .env). The service-role key bypasses row-level security, so keep it local:
@@ -72,6 +75,7 @@ const { values: a } = parseArgs({
     sector: { type: "string" },
     position: { type: "string" },
     "dry-run": { type: "boolean", default: false },
+    force: { type: "boolean", default: false },
   },
   strict: true,
 });
@@ -129,8 +133,16 @@ const row = {
 
 console.log(`Storage path: ${BUCKET}/${objectPath} (${(size / 1024 / 1024).toFixed(1)} MB)`);
 console.log("Row:", JSON.stringify(row, null, 2));
-if (size > 25 * 1024 * 1024)
-  console.warn("Warning: over 25 MB. Consider compressing it; readers on phones will wait.");
+const MAX_BYTES = 5 * 1024 * 1024;
+if (size > MAX_BYTES) {
+  const mb = (size / 1024 / 1024).toFixed(1);
+  if (!a.force && !a["dry-run"]) {
+    fail(
+      `${mb} MB is over the 5 MB limit. Compress it (export images at 150 dpi), or re-run with --force to post it anyway.`,
+    );
+  }
+  console.warn(`Warning: ${mb} MB is over the 5 MB limit; readers on phones will wait.`);
+}
 if (a["dry-run"]) {
   console.log("Dry run: nothing uploaded.");
   process.exit(0);

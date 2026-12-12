@@ -1,5 +1,5 @@
 import { createServerFn } from "@tanstack/react-start";
-import { computeAnalytics, type MonthlyPoint, type PerfAnalytics } from "@/lib/fund-analytics";
+import { computeWindowStats, type MonthlyPoint, type PerfAnalytics } from "@/lib/fund-analytics";
 
 export type PerfRow = {
   year: number;
@@ -189,46 +189,28 @@ export const getFundMonthlyHistory = createServerFn({ method: "GET" }).handler(
         });
       }
 
-      // KPIs
+      // KPIs. Every window goes through computeWindowStats, the same function the
+      // page uses for its analytics, so the cards and the analytics cannot
+      // disagree. Windows are calendar months ending at the latest month, and a
+      // window the history cannot support is null rather than a number that
+      // quietly measures a shorter period than its label (slice(-60) on 36 months
+      // used to annualize a three-year figure under a "5Y Annualized" heading).
       const last = series[series.length - 1];
       const first = series[0];
-      const totalMonths = series.length;
-      const totalYears = totalMonths / 12;
+      const oneYear = computeWindowStats(series, 12);
+      const fiveYear = computeWindowStats(series, 60);
+      const inception = computeWindowStats(series, null)!;
 
-      const cumProd = (arr: MonthlyPoint[], pick: (p: MonthlyPoint) => number) =>
-        arr.reduce((acc, p) => acc * (1 + pick(p) / 100), 1);
-
-      // Both windows return null rather than a number when the history is too
-      // short to support the label. slice(-12) on 6 months of data is 6 months,
-      // and slice(-60) on 36 months annualized a three-year figure under a
-      // "5Y Annualized" heading — a real number, quietly measuring something
-      // other than what it claimed.
-      const last12 = series.slice(-12);
-      const oneYearPct =
-        last12.length >= 12 ? (cumProd(last12, (p) => p.smif_return_pct) - 1) * 100 : null;
-
-      const last60 = series.slice(-60);
-      const fiveYearAnnPct =
-        last60.length >= 60
-          ? (Math.pow(
-              cumProd(last60, (p) => p.smif_return_pct),
-              12 / last60.length,
-            ) -
-              1) *
-            100
-          : null;
-
-      const inceptionAnnPct =
-        totalYears > 0 ? (Math.pow(last.smif_growth, 1 / totalYears) - 1) * 100 : 0;
-      const benchInceptionAnnPct =
-        totalYears > 0 ? (Math.pow(last.bench_growth, 1 / totalYears) - 1) * 100 : 0;
-
-      const maxDD = series.reduce((m, p) => Math.min(m, p.smif_drawdown_pct), 0);
+      const oneYearPct = oneYear ? oneYear.analytics.cumulative_return_pct : null;
+      const fiveYearAnnPct = fiveYear ? fiveYear.analytics.annualized_return_pct : null;
+      const inceptionAnnPct = inception.analytics.annualized_return_pct;
+      const benchInceptionAnnPct = inception.bench_annualized_pct;
+      const maxDD = inception.max_drawdown_pct;
 
       // Risk & return analytics over the full series. /performance re-computes
       // these per selected window from `series` using the same pure helpers,
       // so this is the since-inception view.
-      const analytics: PerfAnalytics = computeAnalytics(series);
+      const analytics: PerfAnalytics = inception.analytics;
 
       return {
         series,

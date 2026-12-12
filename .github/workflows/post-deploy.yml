@@ -1,0 +1,39 @@
+name: Post-deploy asset check
+
+# Vercel reports each deployment to GitHub as a deployment status. When one
+# succeeds, fetch the deployed pages and confirm every CSS and JS bundle they
+# reference loads with a 200. The unit and e2e suites run against local servers
+# and cannot see the CDN; this is the check that would have caught the cached
+# 404 that replaced the site's stylesheet at the Cloudflare edge.
+
+on:
+  deployment_status:
+  workflow_dispatch:
+    inputs:
+      url:
+        description: Base URL to check
+        required: true
+        default: https://www.purduesmif.org
+
+permissions:
+  contents: read
+
+jobs:
+  assets:
+    name: Assets load from the deployed site
+    # Production only: preview URLs may sit behind Vercel deployment protection
+    # and answer 401, which would fail the check for the wrong reason.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.deployment_status.state == 'success' &&
+       github.event.deployment.environment == 'Production')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check assets
+        env:
+          TARGET_URL: ${{ github.event.inputs.url || github.event.deployment_status.environment_url }}
+        run: node scripts/check-assets.mjs "$TARGET_URL"

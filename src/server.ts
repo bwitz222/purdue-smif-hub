@@ -66,8 +66,29 @@ async function normalizeCatastrophicSsrResponse(response: Response): Promise<Res
   return brandedErrorResponse();
 }
 
+// A request for /assets/* only reaches this function when the file does not exist
+// (the CDN serves the ones that do). Answer with a bare, uncached 404 instead of
+// rendering the HTML app: a cached 404 under /assets/ once replaced the site's
+// only stylesheet at the Cloudflare edge. A function's Cache-Control takes
+// priority over route headers on Vercel, and h3 does not merge route-rule
+// headers into non-2xx responses, so no-store survives both layers.
+function missingAssetResponse(request: Request): Response | null {
+  const { pathname } = new URL(request.url);
+  if (!pathname.startsWith("/assets/")) return null;
+  return new Response("Not found", {
+    status: 404,
+    headers: {
+      "content-type": "text/plain; charset=utf-8",
+      "cache-control": "no-store",
+      "x-content-type-options": "nosniff",
+    },
+  });
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    const missing = missingAssetResponse(request);
+    if (missing) return missing;
     try {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);

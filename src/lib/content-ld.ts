@@ -1,6 +1,6 @@
 // JSON-LD builders for the content pages. Kept out of seo.ts, which another track
 // owns. Everything refers to the one Organization entity minted in __root.tsx.
-import { SITE_URL, canonical } from "@/lib/seo";
+import { SITE_URL, canonical, jsonLd } from "@/lib/seo";
 import type { ContentRoute } from "@/lib/content-routes";
 
 const ORG = { "@id": `${SITE_URL}/#organization` };
@@ -9,7 +9,7 @@ const ORG = { "@id": `${SITE_URL}/#organization` };
 export function articleLd(route: ContentRoute, image: string) {
   return {
     type: "application/ld+json",
-    children: JSON.stringify({
+    children: jsonLd({
       "@context": "https://schema.org",
       "@type": "Article",
       "@id": `${canonical(route.path)}#article`,
@@ -30,7 +30,7 @@ export function articleLd(route: ContentRoute, image: string) {
 export function breadcrumbTrailLd(trail: readonly { name: string; path: string }[]) {
   return {
     type: "application/ld+json",
-    children: JSON.stringify({
+    children: jsonLd({
       "@context": "https://schema.org",
       "@type": "BreadcrumbList",
       itemListElement: [{ name: "Home", path: "/" }, ...trail].map((item, i) => ({
@@ -48,7 +48,7 @@ export type Faq = { q: string; a: string };
 export function faqLd(faq: readonly Faq[]) {
   return {
     type: "application/ld+json",
-    children: JSON.stringify({
+    children: jsonLd({
       "@context": "https://schema.org",
       "@type": "FAQPage",
       mainEntity: faq.map((f) => ({

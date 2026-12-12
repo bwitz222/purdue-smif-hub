@@ -16,7 +16,7 @@ import {
 } from "lucide-react";
 import { useLiveBook } from "@/lib/use-live-book";
 import { asOfText } from "@/lib/market-calendar";
-import { socialMeta, canonical, breadcrumbLd, OG_SECTORS } from "@/lib/seo";
+import { socialMeta, canonical, breadcrumbLd, OG_SECTORS, jsonLd } from "@/lib/seo";
 import { Reveal, RevealGroup, RevealItem } from "@/components/Reveal";
 import { teamAllocations, teamSlug, type TeamAllocation } from "@/lib/portfolio";
 import { sectorTeams, fixedIncomeMacro, portfolioManagers, LEAD_ROLE } from "@/data/team";
@@ -113,7 +113,7 @@ export const Route = createFileRoute("/sectors")({
     scripts: [
       {
         type: "application/ld+json",
-        children: JSON.stringify({
+        children: jsonLd({
           "@context": "https://schema.org",
           "@type": "ItemList",
           name: "Purdue SMIF Coverage Teams",
@@ -379,7 +379,7 @@ function Sectors() {
       <section className="container-prose py-20">
         <div className="flex items-baseline justify-between mb-8 gap-4">
           <h2 className="font-display text-2xl md:text-3xl font-bold text-ink">Equity coverage</h2>
-          <span className="text-[10px] font-mono uppercase tracking-[0.22em] text-muted-foreground">
+          <span className="text-[11px] font-mono uppercase tracking-[0.22em] text-muted-foreground">
             % of invested capital
           </span>
         </div>
@@ -414,7 +414,7 @@ function Sectors() {
                     </div>
                   </div>
                   <div className="mt-6">
-                    <div className="text-[10px] font-mono uppercase tracking-[0.22em] text-muted-foreground">
+                    <div className="text-xs font-mono text-muted-foreground">
                       {pms.length > 1 ? "Portfolio Managers" : "Portfolio Manager"}
                     </div>
                     <div className="mt-1.5 text-sm text-ink">
@@ -439,7 +439,7 @@ function Sectors() {
                     <Link
                       to="/team"
                       search={{ sector: name }}
-                      className="link-underline inline-flex min-h-6 items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.18em] text-gold-deep hover:text-ink transition-colors"
+                      className="link-underline inline-flex min-h-6 items-center gap-1.5 text-sm font-bold text-gold-deep hover:text-ink"
                     >
                       View team
                       <ArrowRight className="h-3.5 w-3.5 arrow-slide" />

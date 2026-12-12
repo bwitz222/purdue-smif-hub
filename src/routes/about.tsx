@@ -1,12 +1,11 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowRight } from "lucide-react";
-import { socialMeta, canonical, breadcrumbLd, OG_ABOUT } from "@/lib/seo";
-import { applyUrl } from "@/lib/apply-url";
+import { socialMeta, canonical, breadcrumbLd, OG_ABOUT, jsonLd } from "@/lib/seo";
+import { applyCta } from "@/lib/apply-url";
 import { PLACEMENT_FIRMS, PROCESS, IPS } from "@/data/fund-facts";
 import { Reveal, RevealGroup, RevealItem } from "@/components/Reveal";
 import { OnThisPage, type PageSection } from "@/components/OnThisPage";
 import { facultyAdvisors } from "@/data/team";
-import placementsImg from "@/assets/placements-2026.png";
 
 /** Anchors for the in-page nav. Each id must match a <section id> below. */
 const SECTIONS: readonly PageSection[] = [
@@ -40,7 +39,7 @@ export const Route = createFileRoute("/about")({
     scripts: [
       {
         type: "application/ld+json",
-        children: JSON.stringify({
+        children: jsonLd({
           "@context": "https://schema.org",
           "@type": "AboutPage",
           name: "About | Purdue SMIF",
@@ -50,7 +49,7 @@ export const Route = createFileRoute("/about")({
       },
       {
         type: "application/ld+json",
-        children: JSON.stringify({
+        children: jsonLd({
           "@context": "https://schema.org",
           "@type": "FAQPage",
           "@id": "https://www.purduesmif.org/about#faq",
@@ -67,7 +66,7 @@ export const Route = createFileRoute("/about")({
 });
 
 /**
- * Questions about the fund itself — how it is governed, measured, and funded.
+ * Questions about the fund itself: how it is governed, measured, and funded.
  *
  * Deliberately disjoint from the other two FAQ sets on the site: /apply covers
  * joining, and /finance-clubs-at-purdue covers choosing between organizations.
@@ -83,7 +82,7 @@ const FAQ = [
   },
   {
     q: "Does Purdue SMIF invest real money?",
-    a: "Yes. The fund manages real capital on behalf of the university rather than a simulated portfolio. Every position is researched, debated, and voted on before it is entered, and the complete holdings list — with cost basis, weights, and returns — is published on this site.",
+    a: "Yes. The fund manages real capital on behalf of the university rather than a simulated portfolio. Every position is researched, debated, and voted on before it is entered, and the complete holdings list, with cost basis, weights, and returns, is published on this site.",
   },
   {
     q: "Who oversees the fund?",
@@ -104,6 +103,7 @@ const FAQ = [
 ];
 
 function About() {
+  const cta = applyCta("about-cta", { open: "Apply to Join", closed: "How to Join" });
   return (
     <>
       {/* ── Page header ───────────────────────────────────────────── */}
@@ -115,10 +115,8 @@ function About() {
               className="font-display font-bold text-background max-w-3xl"
               style={{ fontSize: "clamp(2.8rem, 6vw, 5.5rem)", lineHeight: "1.02" }}
             >
-              A legacy of
-              <br />
-              disciplined
-              <br />
+              A legacy of <br />
+              disciplined <br />
               <span className="text-gold/80">investing.</span>
             </h1>
             <p className="mt-4 text-xl text-gold">
@@ -158,8 +156,8 @@ function About() {
             </p>
             <p className="mt-6">
               The record is public. Continuous audited monthly statements begin in October 2013,
-              when the fund moved to its current custodian — we publish that series rather than a
-              reconstruction of the years before it — and every position the fund holds appears on
+              when the fund moved to its current custodian. We publish that series rather than a
+              reconstruction of the years before it, and every position the fund holds appears on
               this site alongside the returns it has produced. Few student organizations open their
               book that way; we do it because a portfolio that claims to be real should be
               inspectable.
@@ -167,49 +165,44 @@ function About() {
             <p className="mt-6">
               Each cycle, the fund admits 15 to 25 analysts from a pool of more than 100 applicants.
               Members have placed at Morgan Stanley, Barclays, BMO Capital Markets, Wells Fargo, and
-              Big 4 accounting firms. Analysts arrive from across the university — finance and
+              Big 4 accounting firms. Analysts arrive from across the university (finance and
               accounting, but also engineering, computer science, agricultural economics,
-              mathematics, and the liberal arts — because the work rewards curiosity and argument
+              mathematics, and the liberal arts) because the work rewards curiosity and argument
               more than it rewards a particular major.
             </p>
           </Reveal>
         </div>
 
-        {/* Placement logo wall. Spans the full container rather than sitting in
-            the 2/3 prose column because the source is a wide 1.87:1 collage —
-            squeezed into the column the smaller marks stop being legible. It
-            scrolls horizontally below ~680px for the same reason. */}
+        {/* Where members go, as a typeset list. This replaced a single 390 KB
+            full-color logo collage that was cut off on phones, fought the
+            black and gold palette, and could not be read by screen readers or
+            crawlers. PLACEMENT_FIRMS is the same list the image showed. */}
         <Reveal className="md:col-span-3">
-          <h3 className="text-xs font-semibold uppercase tracking-[0.32em] text-gold-deep mb-6">
+          <h3
+            id="placements-h"
+            className="text-xs font-semibold uppercase tracking-[0.32em] text-gold-deep mb-6"
+          >
             Where Our Members Go
           </h3>
-          <div
-            role="group"
-            aria-label="Employer logos, scrollable horizontally"
-            tabIndex={0}
-            className="overflow-x-auto border border-border bg-white"
+          <ul
+            aria-labelledby="placements-h"
+            className="grid grid-cols-2 gap-px border border-border bg-border sm:grid-cols-3 lg:grid-cols-4"
           >
-            <img
-              src={placementsImg}
-              alt="Logos of the employers where Purdue SMIF members have placed."
-              width={1920}
-              height={1029}
-              loading="lazy"
-              decoding="async"
-              className="block w-full min-w-[680px]"
-            />
-          </div>
-          <ul className="sr-only">
             {PLACEMENT_FIRMS.map((firm) => (
-              <li key={firm}>{firm}</li>
+              <li
+                key={firm}
+                className="bg-background px-5 py-4 font-display text-lg font-semibold text-ink"
+              >
+                {firm}
+              </li>
             ))}
           </ul>
         </Reveal>
       </section>
 
       {/* ── Where SMIF fits ───────────────────────────────────────────
-          Answers the question prospective members actually arrive with —
-          "which finance club should I join?" — in the words they search. */}
+          Answers the question prospective members actually arrive with,
+          "which finance club should I join?", in the words they search. */}
       <section
         id="real-money"
         aria-labelledby="real-money-h"
@@ -235,7 +228,7 @@ function About() {
                 That one difference shapes the rest. Analysts join a sector team rather than a
                 general meeting. Positions are governed by a written investment policy statement.
                 Nothing enters the portfolio without a researched thesis and a committee vote. The
-                path runs analyst, senior analyst, portfolio manager, executive board — and the work
+                path runs analyst, senior analyst, portfolio manager, executive board, and the work
                 at each step is the work an investment professional actually does.
               </p>
               <p className="mt-6">
@@ -302,9 +295,9 @@ function About() {
           </Reveal>
           <Reveal className="md:col-span-2 space-y-6 text-lg text-background/70" delay={0.1}>
             <p>
-              We are long-term, fundamentally-driven investors. Every position must be supported by
-              a rigorous thesis: a differentiated view, a defensible valuation, and a
-              clearly-articulated catalyst path.
+              We are long-term, fundamentally driven investors. Every position must be supported by
+              a rigorous thesis: a differentiated view, a defensible valuation, and a clearly
+              articulated catalyst path.
             </p>
             <p>
               We invest with patience, manage risk with discipline, and prize intellectual honesty
@@ -493,19 +486,30 @@ function About() {
               Ready to put our process to work?
             </h2>
             <p className="mt-3 max-w-md text-sm text-background/65">
-              Apply to be part of the research process — from pitch to portfolio decision.
+              Be part of the research process, from pitch to portfolio decision.
             </p>
           </div>
           <div className="flex gap-4 shrink-0">
-            <a
-              href={applyUrl("about-cta")}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="press group inline-flex items-center gap-2 bg-gold px-7 py-3.5 text-sm font-semibold text-ink hover:bg-gold-mid"
-            >
-              Apply to Join
-              <ArrowRight className="h-4 w-4 arrow-slide" />
-            </a>
+            {cta.external ? (
+              <a
+                href={cta.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="press group inline-flex items-center gap-2 bg-gold px-7 py-3.5 text-sm font-semibold text-ink hover:bg-gold-mid"
+              >
+                {cta.label}
+                <ArrowRight className="h-4 w-4 arrow-slide" />
+                <span className="sr-only">(opens application form in new tab)</span>
+              </a>
+            ) : (
+              <Link
+                to="/apply"
+                className="press group inline-flex items-center gap-2 bg-gold px-7 py-3.5 text-sm font-semibold text-ink hover:bg-gold-mid"
+              >
+                {cta.label}
+                <ArrowRight className="h-4 w-4 arrow-slide" />
+              </Link>
+            )}
             <Link
               to="/team"
               className="press inline-flex items-center gap-2 border border-background/20 px-7 py-3.5 text-sm font-semibold text-background hover:border-gold hover:text-gold"

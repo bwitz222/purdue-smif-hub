@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { hookSecretMatches, methodNotAllowed, unauthorized } from "@/lib/hook-auth";
 import { holdings as baseHoldings } from "@/data/holdings";
 import {
   dailyReturns,
@@ -344,12 +345,10 @@ function json(body: unknown, status = 200): Response {
 export const Route = createFileRoute("/api/public/hooks/compute-risk")({
   server: {
     handlers: {
+      // Anything but POST: 405, not the HTML app shell.
+      ANY: () => methodNotAllowed(),
       POST: async ({ request }) => {
-        const expectedSecret = process.env.REFRESH_HOOK_SECRET?.trim();
-        const provided = request.headers.get("x-refresh-secret")?.trim();
-        if (!expectedSecret || !provided || provided !== expectedSecret) {
-          return json({ ok: false, error: "Unauthorized" }, 401);
-        }
+        if (!(await hookSecretMatches(request))) return unauthorized();
 
         const apiKey = process.env.POLYGON_API_KEY?.trim();
         if (!apiKey) return json({ ok: false, error: "POLYGON_API_KEY not configured" }, 500);
