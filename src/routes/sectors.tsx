@@ -58,12 +58,12 @@ const EQUITY_TEAMS: EquityTeam[] = [
   {
     Icon: Factory,
     name: "Industrials",
-    lead: "Aerospace & defense, machinery, transports, and capital goods (incl. materials).",
+    lead: "Aerospace & defense, machinery, transports, and capital goods.",
   },
   {
     Icon: Zap,
     name: "Energy & Real Estate",
-    lead: "Integrated energy, E&P, midstream, refiners, and listed real estate (REITs).",
+    lead: "Integrated energy, E&P, midstream, refiners, listed real estate (REITs), and materials (incl. steel).",
   },
   {
     Icon: Wifi,
