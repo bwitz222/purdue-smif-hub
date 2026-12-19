@@ -58,7 +58,7 @@ describe("team allocations tie to holdings", () => {
 describe("teamSlug", () => {
   it("produces stable anchors", () => {
     expect(teamSlug("Healthcare & Utilities")).toBe("healthcare-utilities");
-    expect(teamSlug("Energy & Real Estate")).toBe("energy-real-estate");
+    expect(teamSlug("Real Estate, Energy & Materials")).toBe("real-estate-energy-materials");
     expect(teamSlug("Information Technology")).toBe("information-technology");
   });
 });

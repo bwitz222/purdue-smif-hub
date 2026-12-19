@@ -415,10 +415,10 @@ export const sectorTeams = [
     ]),
   },
   {
-    name: "Energy & Real Estate",
+    name: "Real Estate, Energy & Materials",
     description:
       "Integrated energy, E&P, midstream, refiners, listed real estate (REITs), and materials (incl. steel).",
-    members: make("Energy & Real Estate", [
+    members: make("Real Estate, Energy & Materials", [
       ["Jacob George", "Portfolio Manager", "georg243@purdue.edu", "2029"],
       ["Veer Sanyal", "Senior Analyst", "vsanyal@purdue.edu", "2028"],
       ["Brody Salz", "Analyst", "bsalz@purdue.edu", "2029"],

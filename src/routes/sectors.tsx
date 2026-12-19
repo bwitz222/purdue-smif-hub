@@ -62,7 +62,7 @@ const EQUITY_TEAMS: EquityTeam[] = [
   },
   {
     Icon: Zap,
-    name: "Energy & Real Estate",
+    name: "Real Estate, Energy & Materials",
     lead: "Integrated energy, E&P, midstream, refiners, listed real estate (REITs), and materials (incl. steel).",
   },
   {

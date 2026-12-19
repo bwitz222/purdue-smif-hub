@@ -161,7 +161,7 @@ export const TEAM_INDUSTRIES: Record<string, string[]> = {
   "Consumer Discretionary": ["Consumer Cyclical"],
   "Consumer Staples": ["Consumer Defensive"],
   Industrials: ["Industrials"],
-  "Energy & Real Estate": ["Energy", "Real Estate", "Materials"],
+  "Real Estate, Energy & Materials": ["Energy", "Real Estate", "Materials"],
   Communications: ["Communication Services"],
 };
 
